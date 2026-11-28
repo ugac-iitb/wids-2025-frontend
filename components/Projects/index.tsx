@@ -5,6 +5,7 @@ import ProjectCard from "./projectcard";
 import { ProjectItem } from "@/types/projectitem";
 import { API_URL, clientID, redirectURI } from "@/lib/constants";
 import { catalogProjects } from "@/lib/catalog";
+import { apiErrorMessage } from "@/lib/apiError";
 
 const API = `${API_URL}`;
 
@@ -25,10 +26,7 @@ async function fetchJSON(url: string, opts: RequestInit = {}) {
   const ct = res.headers.get("content-type") || "";
 
   if (!res.ok) {
-    if (res.status === 401) {
-      throw new Error("Session expired. Please log in again.");
-    }
-    throw new Error(`HTTP ${res.status} ${url}\n${text.slice(0, 500)}`);
+    throw new Error(apiErrorMessage(res.status, text, url));
   }
   if (!ct.toLowerCase().includes("application/json")) {
     throw new Error(`Non-JSON response (${ct}) at ${url}\n${text.slice(0, 500)}`);
@@ -58,10 +56,10 @@ const Project = () => {
         is_wishlisted: false,
       } as ProjectItem));
       setProjects(catalog);
-      setIsLoggedIn(true);
+      const token = localStorage.getItem("access_token");
+      setIsLoggedIn(Boolean(token));
       setLoading(false);
 
-      const token = localStorage.getItem("access_token");
       if (!token) return;
       try {
         const data = await fetchJSON(`${API}/api/project`);
@@ -69,6 +67,7 @@ const Project = () => {
         setProjects(catalog.map((project) => ({ ...project, is_wishlisted: savedIds.has(project.id) })));
       } catch (err) {
         console.error("Could not load basket status:", err);
+        setIsLoggedIn(Boolean(localStorage.getItem("access_token")));
       }
     })();
   }, []);

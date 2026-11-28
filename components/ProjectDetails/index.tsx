@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { API_URL } from "@/lib/constants";
 import { getCatalogProject } from "@/lib/catalog";
+import { apiErrorMessage } from "@/lib/apiError";
 
 type ProjectDetailsPageProps = {
   projectId: string;
@@ -30,7 +31,7 @@ const ProjectDetailsPage = ({ projectId }: ProjectDetailsPageProps) => {
     const text = await res.text();
     const ct = res.headers.get("content-type") || "";
 
-    if (!res.ok) throw new Error(`HTTP ${res.status} ${url}\n${text.slice(0, 500)}`);
+    if (!res.ok) throw new Error(apiErrorMessage(res.status, text, url));
     if (!ct.toLowerCase().includes("application/json"))
       throw new Error(`Non-JSON response (${ct}) at ${url}\n${text.slice(0, 500)}`);
 
@@ -93,17 +94,21 @@ const ProjectDetailsPage = ({ projectId }: ProjectDetailsPageProps) => {
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
+          "ngrok-skip-browser-warning": "true",
         },
       });
 
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) {
+        const details = await res.text();
+        throw new Error(apiErrorMessage(res.status, details, `${API}/api/project/${project.id}/wishlist`));
+      }
       const result = await res.json();
 
       // ✅ Update state to reflect new wishlist status
       setProject((prev) => (prev ? { ...prev, is_wishlisted: result.is_wishlisted } : prev));
     } catch (err) {
       console.error("Wishlist toggle failed:", err);
-      alert("Failed to update wishlist. Please try again.");
+      alert(err instanceof Error ? err.message : "Failed to update wishlist. Please try again.");
     }
   };
 

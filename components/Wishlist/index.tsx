@@ -5,6 +5,7 @@ import WishlistCard from "./wishListCard";
 import { ProjectItem } from "@/types/projectitem";
 import { API_URL, clientID, redirectURI } from "@/lib/constants";
 import { useRouter } from "next/navigation";
+import { apiErrorMessage } from "@/lib/apiError";
 
 const API = `${API_URL}`;
 const authUrl = `https://gymkhana.iitb.ac.in/profiles/oauth/authorize/?client_id=${clientID}&response_type=code&scope=basic%20profile%20ldap%20program&redirect_uri=${encodeURIComponent(redirectURI)}&state=some_state`;
@@ -18,7 +19,7 @@ async function fetchJSON(url: string, opts: RequestInit = {}) {
   };
   const res = await fetch(url, { ...opts, headers });
   const text = await res.text();
-  if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 300)}`);
+  if (!res.ok) throw new Error(apiErrorMessage(res.status, text, url));
   return JSON.parse(text);
 }
 
@@ -116,7 +117,6 @@ const Wishlist = () => {
     );
   }
 
-  const applicationProjects = projects.slice(0, 5);
   return (
     <section className="min-h-screen bg-gradient-to-b from-[#090514] via-[#140828] to-[#090514] px-4 pb-16 pt-28 text-[#f1e8f8] md:px-8">
       <div className="mx-auto max-w-c-1315">
@@ -145,7 +145,7 @@ const Wishlist = () => {
         {projects.length > 0 && (
           <div className="mt-12 flex justify-center">
             <motion.button whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }} onClick={handleContinue} className="rounded-full bg-gradient-to-r from-pink-500 via-fuchsia-600 to-purple-600 px-8 py-3 text-lg font-semibold text-white shadow-[0_0_25px_rgba(236,72,153,0.4)]">
-              Write SOPs and rank first {applicationProjects.length}
+              Final Submission
             </motion.button>
           </div>
         )}

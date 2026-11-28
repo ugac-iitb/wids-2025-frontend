@@ -7,6 +7,7 @@ import { ProjectItem } from "@/types/projectitem";
 import { useEffect, useState } from "react";
 import { Heart, HeartOff } from "lucide-react";
 import { API_URL } from "@/lib/constants";
+import { apiErrorMessage } from "@/lib/apiError";
 
 const API = `${API_URL}`;
 
@@ -26,8 +27,7 @@ const ProjectCard = ({ project }: { project: ProjectItem }) => {
   const imgSrc = `/wids-2025/images/projects/project_image_${project.id}.jpg` || "/wids-2025/images/placeholder.png";
 
 
-  const handleWishlistToggle = async (e: React.MouseEvent) => {
-    e.preventDefault();
+  const handleWishlistToggle = async () => {
     if (loading) return;
     setLoading(true);
 
@@ -46,32 +46,28 @@ const ProjectCard = ({ project }: { project: ProjectItem }) => {
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
+          "ngrok-skip-browser-warning": "true",
         },
       });
 
       if (!response.ok) {
         const errorText = await response.text();
         console.error("Wishlist API error:", errorText);
-        throw new Error(`Failed with status ${response.status}`);
+        throw new Error(apiErrorMessage(response.status, errorText, url));
       }
 
       const data = await response.json();
       setIsWishlisted(Boolean(data.is_wishlisted));
     } catch (error) {
       console.error("Failed to update wishlist:", error);
-      alert("Failed to update wishlist. Please try again.");
+      alert(error instanceof Error ? error.message : "Failed to update wishlist. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <Link
-      href={`/projects/${id}`}
-      aria-label={`Open project: ${project_title}`}
-      className="block"
-    >
-      <motion.div
+    <motion.div
         variants={{
           hidden: { opacity: 0, y: 20 },
           visible: { opacity: 1, y: 0 },
@@ -90,19 +86,21 @@ const ProjectCard = ({ project }: { project: ProjectItem }) => {
         {/* IMAGE */}
         <div className="relative w-full p-4 flex items-center justify-center bg-[#070210] rounded-t-2xl">
           <div className="relative w-full h-44 sm:h-48 md:h-52 lg:h-48 xl:h-52 overflow-hidden rounded-xl">
-            <Image
-              src={imgSrc}
-              alt={project_title}
-              fill
-              className="object-cover transition-transform duration-500 group-hover:scale-105"
-            />
+            <Link href={`/projects/${id}`} aria-label={`Open project: ${project_title}`} className="block h-full">
+              <Image
+                src={imgSrc}
+                alt={project_title}
+                fill
+                className="object-cover transition-transform duration-500 group-hover:scale-105"
+              />
+            </Link>
           </div>
         </div>
 
         {/* CONTENT */}
         <div className="flex flex-col flex-1 px-5 py-6 space-y-3 text-center">
           <h3 className="line-clamp-2 text-lg font-semibold text-pink-100 group-hover:text-pink-300 transition-colors">
-            {project_title}
+            <Link href={`/projects/${id}`} className="hover:text-pink-300 transition-colors">{project_title}</Link>
           </h3>
           <p className="text-sm text-purple-200">{project.mentor?.name || "Mentor to be announced"}</p>
 
@@ -142,8 +140,7 @@ const ProjectCard = ({ project }: { project: ProjectItem }) => {
             </button>
           </div>
         </div>
-      </motion.div>
-    </Link>
+    </motion.div>
   );
 };
 

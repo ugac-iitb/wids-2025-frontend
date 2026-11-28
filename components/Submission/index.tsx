@@ -4,6 +4,7 @@ import { Reorder, motion } from "framer-motion";
 import SubmissionCard from "./submissionCard";
 import { ProjectItem } from "@/types/projectitem";
 import { API_URL } from "@/lib/constants";
+import { apiErrorMessage } from "@/lib/apiError";
 
 const API = `${API_URL}`;
 
@@ -16,7 +17,7 @@ async function fetchJSON(url: string, opts: RequestInit = {}) {
   };
   const res = await fetch(url, { ...opts, headers });
   const text = await res.text();
-  if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 500)}`);
+  if (!res.ok) throw new Error(apiErrorMessage(res.status, text, url));
   return text ? JSON.parse(text) : {};
 }
 
@@ -72,7 +73,7 @@ const SubmissionList = () => {
       alert("Please write a separate SOP for every project before submitting.");
       return;
     }
-    if (!window.confirm("Submit your application? After submission, your project choices, ranking, and SOPs are permanently locked.")) return;
+    if (!window.confirm("Once submitted, this application is final. You will not be able to change your project choices, ranking, or SOPs. Continue?")) return;
 
     setSubmitting(true);
     try {
@@ -153,7 +154,7 @@ const SubmissionList = () => {
 
         <div className="mt-12 flex justify-center">
           <motion.button whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }} onClick={handleSubmit} disabled={submitting} className="rounded-full bg-gradient-to-r from-blue-500 to-purple-600 px-10 py-3 text-lg font-semibold text-white shadow-lg disabled:cursor-wait disabled:opacity-60">
-            {submitting ? "Submitting…" : "Submit permanently"}
+            {submitting ? "Submitting…" : "Submit"}
           </motion.button>
         </div>
       </div>

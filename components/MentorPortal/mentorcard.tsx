@@ -28,12 +28,7 @@ const MentorProjectCard = ({ project }: { project: ProjectItem }) => {
   );
 
   return (
-    <Link
-      href={`/mentor/project/${id}`}
-      aria-label={`Open project: ${project_title}`}
-      className="block"
-    >
-      <motion.div
+    <motion.div
         variants={{
           hidden: { opacity: 0, y: 20 },
           visible: { opacity: 1, y: 0 },
@@ -52,19 +47,21 @@ const MentorProjectCard = ({ project }: { project: ProjectItem }) => {
         {/* IMAGE */}
         <div className="relative w-full p-4 flex items-center justify-center bg-[#1A141C] rounded-t-2xl">
           <div className="relative w-full h-44 sm:h-48 md:h-52 lg:h-48 xl:h-52 overflow-hidden rounded-xl">
-            <Image
-              src={imgSrc}
-              alt={project_title}
-              fill
-              className="object-cover transition-transform duration-500 hover:scale-105"
-            />
+            <Link href={`/mentor/project/${id}`} aria-label={`Open project: ${project_title}`} className="block h-full">
+              <Image
+                src={imgSrc}
+                alt={project_title}
+                fill
+                className="object-cover transition-transform duration-500 hover:scale-105"
+              />
+            </Link>
           </div>
         </div>
 
         {/* CONTENT */}
         <div className="flex flex-col flex-1 px-5 py-6 space-y-3 text-center">
           <h3 className="line-clamp-2 text-lg font-semibold text-blue-300">
-            {project_title}
+            <Link href={`/mentor/project/${id}`} className="hover:text-blue-200 transition-colors">{project_title}</Link>
           </h3>
 
           {tags.length > 0 && (
@@ -82,8 +79,7 @@ const MentorProjectCard = ({ project }: { project: ProjectItem }) => {
             </div>
           )}
         </div>
-      </motion.div>
-    </Link>
+    </motion.div>
   );
 };
 
