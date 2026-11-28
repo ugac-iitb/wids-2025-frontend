@@ -3,8 +3,6 @@
 import React, { useEffect, useState } from "react";
 import ProjectDetailsCard from "./ProjectDetailsCard";
 import { ProjectItem } from "@/types/projectitem";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { API_URL, MENTEE_REGISTRATION_OPEN } from "@/lib/constants";
 import { getCatalogProject } from "@/lib/catalog";
@@ -141,21 +139,12 @@ const ProjectDetailsPage = ({ projectId }: ProjectDetailsPageProps) => {
     );
 
   return (
-    <div className="w-full flex flex-col items-start gap-6">
-      {/* Top Left Back Button (Dynamic: Back to Wishlist or Back to Projects) */}
-      <div className="flex justify-start">
-        <Link
-          href={fromWishlist ? "/wishlist" : "/projects"}
-          className="group inline-flex items-center gap-2 px-4 py-2 rounded-full 
-            border border-pink-500/30 bg-[#140828]/80 text-pink-200 text-sm font-semibold 
-            hover:bg-pink-500/20 hover:text-white hover:border-pink-400/60 transition-all duration-300 shadow-md backdrop-blur-sm"
-        >
-          <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
-          {fromWishlist ? "Back to Wishlist" : "Back to Projects"}
-        </Link>
-      </div>
-
-      <ProjectDetailsCard project={project} onWishlistToggle={handleWishlistToggle} />
+    <div className="w-full flex flex-col items-start">
+      <ProjectDetailsCard
+        project={project}
+        onWishlistToggle={handleWishlistToggle}
+        fromWishlist={fromWishlist}
+      />
     </div>
   );
 };
