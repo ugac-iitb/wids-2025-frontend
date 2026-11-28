@@ -4,14 +4,23 @@ import React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ProjectItem } from "@/types/projectitem";
-import { HeartOff, GripVertical, FileText, CheckCircle2 } from "lucide-react";
+import {
+  HeartOff,
+  GripVertical,
+  FileText,
+  CheckCircle2,
+  ArrowLeftRight,
+  X,
+} from "lucide-react";
 
 interface WishlistProjectCardProps {
   project: ProjectItem;
   sop?: string;
-  priorityRank?: number | null; // 1 to 5 if currently in SOP priority slots
+  preferenceRank?: number | null; // 1 to 5 if currently in SOP preference slots
   onRemove: () => void;
-  onAssignToPriority?: (rank: number) => void;
+  isSwapSource?: boolean;
+  isSwapTarget?: boolean;
+  onSwapClick?: () => void;
   isDragging?: boolean;
   onDragStart: (e: React.DragEvent) => void;
   onDragOver: (e: React.DragEvent) => void;
@@ -30,9 +39,11 @@ export function getSopPreview(sop: string | undefined | null): string {
 const WishlistProjectCard: React.FC<WishlistProjectCardProps> = ({
   project,
   sop,
-  priorityRank,
+  preferenceRank,
   onRemove,
-  onAssignToPriority,
+  isSwapSource,
+  isSwapTarget,
+  onSwapClick,
   isDragging,
   onDragStart,
   onDragOver,
@@ -57,23 +68,27 @@ const WishlistProjectCard: React.FC<WishlistProjectCardProps> = ({
                  bg-gradient-to-br from-[#180d2c]/90 via-[#130724]/80 to-[#0a0316]/95
                  border transition-all duration-300 group relative
                  ${
-                   priorityRank
+                   isSwapSource
+                     ? "border-amber-400 ring-2 ring-amber-400 shadow-[0_0_30px_rgba(251,191,36,0.45)]"
+                     : isSwapTarget
+                     ? "border-pink-400/80 ring-1 ring-pink-400/50 shadow-[0_0_25px_rgba(236,72,153,0.3)] hover:scale-[1.01]"
+                     : preferenceRank
                      ? "border-pink-500/60 shadow-[0_0_30px_rgba(236,72,153,0.35)] ring-1 ring-pink-400/40"
                      : "border-pink-500/20 shadow-lg hover:border-pink-400/50 hover:shadow-[0_0_25px_rgba(236,72,153,0.25)]"
                  }
                  ${isDragging ? "opacity-40 scale-95" : "hover:-translate-y-1.5"}`}
     >
-      {/* Top Banner: Priority indicator or Drag Grip */}
+      {/* Top Banner: Preference indicator & Drag to rearrange */}
       <div className="flex items-center justify-between px-4 py-2 bg-[#0c0418]/90 border-b border-pink-500/15 text-xs">
         <div className="flex items-center gap-1.5 text-pink-300/80 font-medium">
           <GripVertical size={14} className="text-pink-400/60" />
-          <span>Drag to reorder / slot</span>
+          <span>Drag to rearrange</span>
         </div>
 
-        {priorityRank ? (
+        {preferenceRank ? (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-bold text-xs bg-gradient-to-r from-pink-500/25 to-purple-500/25 text-pink-200 border border-pink-400/40 shadow-sm">
             <CheckCircle2 size={12} className="text-pink-300" />
-            Priority #{priorityRank}
+            Preference #{preferenceRank}
           </span>
         ) : (
           <span className="text-zinc-500 text-[11px]">Wishlist</span>
@@ -120,7 +135,7 @@ const WishlistProjectCard: React.FC<WishlistProjectCardProps> = ({
           </div>
         )}
 
-        {/* SOP Status Badge (Crucial Specification) */}
+        {/* SOP Status Badge */}
         <div className="pt-2">
           {hasSop ? (
             <div
@@ -143,32 +158,43 @@ const WishlistProjectCard: React.FC<WishlistProjectCardProps> = ({
 
         {/* Footer Actions */}
         <div className="flex items-center justify-between gap-2 pt-1">
-          {/* Quick slot assign (accessibility & touch devices) */}
-          {onAssignToPriority && (
-            <div className="flex items-center gap-1 text-xs">
-              <span className="text-zinc-400 text-[11px] hidden sm:inline">Slot:</span>
-              {[1, 2, 3, 4, 5].map((slotNum) => (
-                <button
-                  key={slotNum}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onAssignToPriority(slotNum);
-                  }}
-                  className={`w-6 h-6 rounded-full text-[11px] font-bold transition flex items-center justify-center ${
-                    priorityRank === slotNum
-                      ? "bg-pink-500 text-white shadow-sm"
-                      : "bg-purple-950/60 text-purple-300 hover:bg-pink-500/20 border border-pink-500/30"
-                  }`}
-                  title={`Assign to Priority #${slotNum}`}
-                >
-                  {slotNum}
-                </button>
-              ))}
-            </div>
+          {/* Swap Button: lights up when another card is active for swap */}
+          {onSwapClick && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onSwapClick();
+              }}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs rounded-full transition shadow-sm ${
+                isSwapSource
+                  ? "bg-amber-400 text-black border border-amber-300 ring-2 ring-amber-300 font-bold animate-pulse"
+                  : isSwapTarget
+                  ? "bg-gradient-to-r from-pink-500 via-fuchsia-500 to-purple-600 text-white border border-pink-300 ring-2 ring-pink-300 shadow-[0_0_20px_rgba(236,72,153,0.9)] font-extrabold animate-pulse hover:scale-105"
+                  : "bg-purple-950/60 text-purple-200 hover:text-white hover:bg-pink-500/20 border border-pink-500/30 font-medium"
+              }`}
+              title={
+                isSwapSource
+                  ? "Click to cancel swap"
+                  : isSwapTarget
+                  ? "Click to swap preferences with this project"
+                  : "Swap preference with another project"
+              }
+            >
+              <ArrowLeftRight size={13} className={isSwapTarget ? "animate-bounce" : ""} />
+              <span>
+                {isSwapSource
+                  ? "Cancel Swap"
+                  : isSwapTarget
+                  ? "Swap with this"
+                  : "Swap"}
+              </span>
+            </button>
           )}
 
           {/* Remove from Wishlist Button */}
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
               onRemove();

@@ -8,14 +8,11 @@ import { apiErrorMessage } from "@/lib/apiError";
 import WishlistProjectCard from "./WishlistProjectCard";
 import PrioritySlotRow from "./PrioritySlotRow";
 import {
-  Sparkles,
   Send,
   CheckCircle2,
-  AlertTriangle,
   Layers,
   Bookmark,
   FileText,
-  Info,
 } from "lucide-react";
 
 const API = `${API_URL}`;
@@ -38,8 +35,8 @@ async function fetchJSON(url: string, opts: RequestInit = {}) {
 
 const Wishlist = () => {
   const [wishlist, setWishlist] = useState<ProjectItem[]>([]);
-  // 5 Priority slots: array of 5 elements (ProjectItem | null)
-  const [prioritySlots, setPrioritySlots] = useState<(ProjectItem | null)[]>([
+  // 5 Preference slots: array of 5 elements (ProjectItem | null)
+  const [preferenceSlots, setPreferenceSlots] = useState<(ProjectItem | null)[]>([
     null,
     null,
     null,
@@ -54,12 +51,13 @@ const Wishlist = () => {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
-  // Drag states
+  // Drag states for rearranging wishlist
   const [draggedWishlistIndex, setDraggedWishlistIndex] = useState<number | null>(null);
-  const [draggedProject, setDraggedProject] = useState<ProjectItem | null>(null);
+
+  // Swap state: stores the projectId of the card currently selected for swap
+  const [swappingProjectId, setSwappingProjectId] = useState<number | null>(null);
 
   // Debounced SOP saver ref
   const sopSaveTimeouts = useRef<Record<number, NodeJS.Timeout>>({});
@@ -98,14 +96,14 @@ const Wishlist = () => {
         setSops(initialSops);
 
         // "the blank spaces are occupied by default by the projects they selected the first while adding them to wishlist."
-        // Initialize the 5 priority slots with the first 5 wishlist items
+        // Initialize the 5 preference slots with the first 5 wishlist items
         const initialSlots: (ProjectItem | null)[] = [null, null, null, null, null];
         for (let i = 0; i < 5; i++) {
           if (tiles[i]) {
             initialSlots[i] = tiles[i];
           }
         }
-        setPrioritySlots(initialSlots);
+        setPreferenceSlots(initialSlots);
       } catch (err: any) {
         console.error("Wishlist load error:", err);
         setError(err?.message || "Failed to load your wishlist.");
@@ -142,64 +140,53 @@ const Wishlist = () => {
     saveSopToBackend(projectId, text);
   };
 
-  // Helper: check which priority rank a project is currently in (1 to 5, or null)
-  const getPriorityRank = (projectId: number): number | null => {
-    const idx = prioritySlots.findIndex((p) => p?.id === projectId);
+  // Helper: check which preference rank a project is currently in (1 to 5, or null)
+  const getPreferenceRank = (projectId: number): number | null => {
+    const idx = preferenceSlots.findIndex((p) => p?.id === projectId);
     return idx >= 0 ? idx + 1 : null;
   };
 
-  // Slot management: Place a project into slotNumber (1 to 5)
-  const assignProjectToSlot = (project: ProjectItem, slotNumber: number) => {
-    const targetIdx = slotNumber - 1;
-    if (targetIdx < 0 || targetIdx > 4) return;
-
-    setPrioritySlots((prev) => {
-      const next = [...prev];
-      // Check if project is already in another slot
-      const existingIdx = next.findIndex((p) => p?.id === project.id);
-      if (existingIdx >= 0) {
-        // Swap or move
-        next[existingIdx] = next[targetIdx];
-      }
-      next[targetIdx] = project;
-      return next;
-    });
-  };
-
-  // Slot management: Clear a priority slot
-  // "Say a project is removed from those blank spaces (SOP view) ie out of priority, but not out of wishlist,
-  // then now that project in the wishlist view should have the 5 words of the 15 characters of the SOP
-  // followed by a ... if the typed SOP for that project exceeds 15 characters."
-  const clearPrioritySlot = (slotIdx: number) => {
-    setPrioritySlots((prev) => {
-      const next = [...prev];
-      next[slotIdx] = null;
-      return next;
-    });
-    // Note: The project stays in wishlist! The SOP stays in `sops`!
-  };
-
-  // Remove project completely from Wishlist
-  const handleRemoveFromWishlist = async (projectId: number) => {
-    try {
-      await fetchJSON(`${API}/api/project/${projectId}/wishlist`, {
-        method: "DELETE",
-      });
-      // Remove from wishlist
-      setWishlist((prev) => prev.filter((p) => p.id !== projectId));
-      // Remove from priority slots if present
-      setPrioritySlots((prev) => prev.map((p) => (p?.id === projectId ? null : p)));
-    } catch (err: any) {
-      alert("Failed to remove project: " + err.message);
+  // Swap handler: click to select source, click second card to swap preferences
+  const handleSwapClick = (projectId: number) => {
+    if (swappingProjectId === null) {
+      setSwappingProjectId(projectId);
+    } else if (swappingProjectId === projectId) {
+      setSwappingProjectId(null);
+    } else {
+      executeSwap(swappingProjectId, projectId);
+      setSwappingProjectId(null);
     }
   };
 
-  // Wishlist reordering (drag within Wishlist View)
-  const handleWishlistDragStart = (e: React.DragEvent, index: number, project: ProjectItem) => {
+  // Interchanging order of projects in wishlist view reorders the projects and reflects in SOP view
+  const executeSwap = (idA: number, idB: number) => {
+    setWishlist((prev) => {
+      const idxA = prev.findIndex((p) => p.id === idA);
+      const idxB = prev.findIndex((p) => p.id === idB);
+      if (idxA === -1 || idxB === -1) return prev;
+
+      const copy = [...prev];
+      const temp = copy[idxA];
+      copy[idxA] = copy[idxB];
+      copy[idxB] = temp;
+
+      // Synchronize preference slots with top 5
+      setPreferenceSlots(() => {
+        const nextSlots: (ProjectItem | null)[] = [null, null, null, null, null];
+        for (let i = 0; i < 5; i++) {
+          nextSlots[i] = copy[i] || null;
+        }
+        return nextSlots;
+      });
+
+      return copy;
+    });
+  };
+
+  // Wishlist rearranging (drag within Wishlist View)
+  const handleWishlistDragStart = (e: React.DragEvent, index: number) => {
     setDraggedWishlistIndex(index);
-    setDraggedProject(project);
-    e.dataTransfer.setData("application/json", JSON.stringify(project));
-    e.dataTransfer.effectAllowed = "copyMove";
+    e.dataTransfer.effectAllowed = "move";
   };
 
   const handleWishlistDragOver = (e: React.DragEvent) => {
@@ -215,27 +202,97 @@ const Wishlist = () => {
       const copy = [...prev];
       const [moved] = copy.splice(draggedWishlistIndex, 1);
       copy.splice(dropIndex, 0, moved);
+
+      // Reorder in Wishlist View immediately reflects in SOP view (top 5)
+      setPreferenceSlots(() => {
+        const nextSlots: (ProjectItem | null)[] = [null, null, null, null, null];
+        for (let i = 0; i < 5; i++) {
+          nextSlots[i] = copy[i] || null;
+        }
+        return nextSlots;
+      });
+
       return copy;
     });
     setDraggedWishlistIndex(null);
   };
 
-  // Drop project onto a priority slot
-  const handleDropOnSlot = (e: React.DragEvent, slotIndex: number) => {
-    e.preventDefault();
-    let project = draggedProject;
-    if (!project) {
-      try {
-        const raw = e.dataTransfer.getData("application/json");
-        if (raw) project = JSON.parse(raw);
-      } catch (err) {
-        console.error("Invalid drag data", err);
+  // Clear preference slot: removes project from preference slot while keeping it in wishlist
+  const clearPreferenceSlot = (slotIdx: number) => {
+    setPreferenceSlots((prevSlots) => {
+      const nextSlots = [...prevSlots];
+      const removedProject = nextSlots[slotIdx];
+      nextSlots[slotIdx] = null;
+
+      if (removedProject) {
+        setWishlist((prevWishlist) => {
+          const idx = prevWishlist.findIndex((p) => p.id === removedProject.id);
+          if (idx !== -1 && prevWishlist.length > 5) {
+            // Move project after the top 5 preferences so a lower project can move up
+            const copy = [...prevWishlist];
+            const [item] = copy.splice(idx, 1);
+            copy.splice(5, 0, item);
+            if (copy[slotIdx]) {
+              nextSlots[slotIdx] = copy[slotIdx];
+            }
+            return copy;
+          }
+          return prevWishlist;
+        });
       }
+
+      return nextSlots;
+    });
+  };
+
+  // Assign project from wishlist dropdown into a specific slot
+  const assignProjectToSlot = (project: ProjectItem, slotNumber: number) => {
+    const targetIdx = slotNumber - 1;
+    if (targetIdx < 0 || targetIdx > 4) return;
+
+    setWishlist((prevWishlist) => {
+      const currIdx = prevWishlist.findIndex((p) => p.id === project.id);
+      const copy = [...prevWishlist];
+      if (currIdx !== -1) {
+        const [item] = copy.splice(currIdx, 1);
+        copy.splice(targetIdx, 0, item);
+      }
+      setPreferenceSlots(() => {
+        const nextSlots: (ProjectItem | null)[] = [null, null, null, null, null];
+        for (let i = 0; i < 5; i++) {
+          nextSlots[i] = copy[i] || null;
+        }
+        return nextSlots;
+      });
+      return copy;
+    });
+  };
+
+  // Remove project completely from Wishlist
+  const handleRemoveFromWishlist = async (projectId: number) => {
+    try {
+      await fetchJSON(`${API}/api/project/${projectId}/wishlist`, {
+        method: "DELETE",
+      });
+      // Remove from wishlist
+      setWishlist((prev) => {
+        const updated = prev.filter((p) => p.id !== projectId);
+        // Synchronize preference slots
+        setPreferenceSlots(() => {
+          const nextSlots: (ProjectItem | null)[] = [null, null, null, null, null];
+          for (let i = 0; i < 5; i++) {
+            nextSlots[i] = updated[i] || null;
+          }
+          return nextSlots;
+        });
+        return updated;
+      });
+      if (swappingProjectId === projectId) {
+        setSwappingProjectId(null);
+      }
+    } catch (err: any) {
+      alert("Failed to remove project: " + err.message);
     }
-    if (project) {
-      assignProjectToSlot(project, slotIndex + 1);
-    }
-    setDraggedProject(null);
   };
 
   // Final Application Submission
@@ -252,13 +309,13 @@ const Wishlist = () => {
 
     // Required count: min(5, wishlist.length)
     const requiredCount = Math.min(5, wishlist.length);
-    const activeSlots = prioritySlots.slice(0, requiredCount);
+    const activeSlots = preferenceSlots.slice(0, requiredCount);
 
-    // Validate that all required priority slots are filled
+    // Validate that all required preference slots are filled
     for (let i = 0; i < requiredCount; i++) {
       if (!activeSlots[i]) {
         alert(
-          `Priority #${i + 1} is empty! Please drag a project into Priority #${i + 1} before submitting.`
+          `Preference #${i + 1} is empty! Please assign a project to Preference #${i + 1} before submitting.`
         );
         return;
       }
@@ -270,7 +327,7 @@ const Wishlist = () => {
       const sopText = (sops[p.id] || "").trim();
       if (!sopText) {
         alert(
-          `Please write an SOP for Priority #${i + 1} ("${p.project_title}") before submitting.`
+          `Please write an SOP for Preference #${i + 1} ("${p.project_title}") before submitting.`
         );
         return;
       }
@@ -300,7 +357,6 @@ const Wishlist = () => {
       });
 
       if (res?.ok) {
-        setSuccessMsg("Application successfully submitted!");
         // Re-fetch preferences to show locked view
         const prefData = await fetchJSON(`${API}/api/project/preferences`);
         if (prefData?.submitted) {
@@ -323,7 +379,7 @@ const Wishlist = () => {
       <section className="flex min-h-screen items-center justify-center bg-[#090514] text-pink-300">
         <div className="flex flex-col items-center gap-3">
           <div className="w-10 h-10 border-4 border-pink-500/30 border-t-pink-500 rounded-full animate-spin"></div>
-          <p className="text-sm font-medium">Loading your wishlist &amp; priorities...</p>
+          <p className="text-sm font-medium">Loading your wishlist &amp; preferences...</p>
         </div>
       </section>
     );
@@ -363,7 +419,7 @@ const Wishlist = () => {
             Your Final Preferences
           </h1>
           <p className="mb-10 text-gray-300 text-sm sm:text-base max-w-2xl mx-auto">
-            Your application has been locked. Below are your submitted projects in final priority order with your corresponding Statements of Purpose.
+            Your application has been locked. Below are your submitted projects in final preference order with your corresponding Statements of Purpose.
           </p>
 
           <div className="space-y-6 text-left">
@@ -427,16 +483,12 @@ const Wishlist = () => {
       <div className="mx-auto max-w-7xl">
         {/* Header */}
         <div className="text-center max-w-3xl mx-auto mb-10">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-pink-500/15 text-pink-300 border border-pink-500/30 text-xs sm:text-sm font-semibold mb-3">
-            <Sparkles size={14} className="text-pink-400" />
-            Mentee Application Portal
-          </div>
           <h1 className="mb-3 bg-gradient-to-r from-pink-400 via-fuchsia-400 to-purple-400 bg-clip-text text-4xl font-extrabold text-transparent md:text-5xl">
-            Wishlist &amp; Priority SOPs
+            Wishlist
           </h1>
           <p className="text-gray-300 text-sm sm:text-base leading-relaxed">
-            Review all projects in your wishlist below. Arrange your top 5 preferences into the
-            priority slots and write your Statement of Purpose (SOP) for each.
+            Review all projects in your wishlist below. Arrange your top 5 preferences and write
+            your Statement of Purpose (SOP) for each.
           </p>
         </div>
 
@@ -454,13 +506,8 @@ const Wishlist = () => {
                 </span>
               </h2>
               <p className="text-xs text-zinc-400 mt-1">
-                Drag cards to reorder, or drag into the 5 Priority Slots below. Cards show &ldquo;No SOP&rdquo; or your typed SOP snippet.
+                Drag cards to rearrange or click Swap to exchange preferences. Cards show &ldquo;No SOP&rdquo; or your typed SOP snippet.
               </p>
-            </div>
-
-            <div className="flex items-center gap-2 text-xs text-pink-300/80 bg-pink-950/30 px-3 py-1.5 rounded-lg border border-pink-500/20">
-              <Info size={14} />
-              <span>Assigned projects remain visible here with their status</span>
             </div>
           </div>
 
@@ -475,19 +522,23 @@ const Wishlist = () => {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 gap-6">
               {wishlist.map((project, idx) => {
-                const priorityRank = getPriorityRank(project.id);
+                const preferenceRank = getPreferenceRank(project.id);
                 const currentSop = sops[project.id];
+                const isSwapSource = swappingProjectId === project.id;
+                const isSwapTarget = swappingProjectId !== null && swappingProjectId !== project.id;
 
                 return (
                   <WishlistProjectCard
                     key={project.id}
                     project={project}
                     sop={currentSop}
-                    priorityRank={priorityRank}
+                    preferenceRank={preferenceRank}
                     onRemove={() => handleRemoveFromWishlist(project.id)}
-                    onAssignToPriority={(slotNum) => assignProjectToSlot(project, slotNum)}
+                    isSwapSource={isSwapSource}
+                    isSwapTarget={isSwapTarget}
+                    onSwapClick={() => handleSwapClick(project.id)}
                     isDragging={draggedWishlistIndex === idx}
-                    onDragStart={(e) => handleWishlistDragStart(e, idx, project)}
+                    onDragStart={(e) => handleWishlistDragStart(e, idx)}
                     onDragOver={handleWishlistDragOver}
                     onDrop={(e) => handleWishlistDrop(e, idx)}
                   />
@@ -498,24 +549,24 @@ const Wishlist = () => {
         </div>
 
         {/* ---------------------------------------------------- */}
-        {/* SECTION 2: SOP VIEW (BOTTOM) - 5 BLANK SPACES / SLOTS */}
+        {/* SECTION 2: SOP VIEW (BOTTOM) - 5 PREFERENCE SLOTS    */}
         {/* ---------------------------------------------------- */}
         <div className="pt-6">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-4 border-b border-pink-500/20 mb-6 gap-2">
             <div>
               <h2 className="text-2xl font-bold text-white flex items-center gap-2">
                 <FileText className="text-pink-400" size={24} />
-                SOP View &amp; Priority Slots (1 to 5)
+                SOP View &amp; Preference Slots (1 to 5)
               </h2>
               <p className="text-xs text-zinc-400 mt-1">
-                Drag your desired projects into these 5 priority slots and write your Statement of Purpose (SOP) in front of each slot.
+                Review your top 5 preferences below and write your Statement of Purpose (SOP) in front of each slot.
               </p>
             </div>
 
             <div className="text-xs text-zinc-400">
-              Slots filled:{" "}
+              Preferences filled:{" "}
               <span className="font-bold text-pink-300">
-                {prioritySlots.filter(Boolean).length} / 5
+                {preferenceSlots.filter(Boolean).length} / 5
               </span>
             </div>
           </div>
@@ -523,7 +574,7 @@ const Wishlist = () => {
           <div className="space-y-6">
             {[1, 2, 3, 4, 5].map((slotNum) => {
               const slotIdx = slotNum - 1;
-              const project = prioritySlots[slotIdx];
+              const project = preferenceSlots[slotIdx];
               const sopText = project ? sops[project.id] || "" : "";
 
               return (
@@ -537,8 +588,7 @@ const Wishlist = () => {
                       handleSopChange(project.id, text);
                     }
                   }}
-                  onClearSlot={() => clearPrioritySlot(slotIdx)}
-                  onDropProject={(e) => handleDropOnSlot(e, slotIdx)}
+                  onClearSlot={() => clearPreferenceSlot(slotIdx)}
                   availableProjects={wishlist}
                   onSelectProject={(selectedProject) =>
                     assignProjectToSlot(selectedProject, slotNum)
@@ -552,7 +602,7 @@ const Wishlist = () => {
           <div className="mt-12 flex flex-col items-center justify-center p-8 rounded-2xl border border-pink-500/30 bg-gradient-to-r from-[#170a2c]/90 via-[#100522]/90 to-[#170a2c]/90 shadow-[0_0_35px_rgba(236,72,153,0.2)] text-center">
             <h3 className="text-lg font-bold text-white mb-1">Ready to submit your application?</h3>
             <p className="text-xs sm:text-sm text-zinc-400 mb-6 max-w-xl">
-              Ensure all your priority slots are filled and you have crafted your Statement of Purpose (SOP) for each chosen project. Once submitted, your application cannot be modified.
+              Ensure all your preference slots are filled and you have crafted your Statement of Purpose (SOP) for each chosen project. Once submitted, your application cannot be modified.
             </p>
 
             <motion.button

@@ -126,7 +126,7 @@ const ProjectCard = ({ project, onRemove, applicationRank }: ProjectCardProps) =
             <Link href={`/projects/${String(id)}`}>{project_title}</Link>
           </h3>
 
-          {applicationRank && <p className="mx-auto w-fit rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-200">Included · Priority #{applicationRank}</p>}
+          {applicationRank && <p className="mx-auto w-fit rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-200">Included · Preference #{applicationRank}</p>}
 
           {tags.length > 0 && (
             <div className="flex flex-wrap justify-center gap-2 mt-2">

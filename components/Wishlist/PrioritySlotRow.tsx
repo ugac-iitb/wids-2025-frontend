@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ProjectItem } from "@/types/projectitem";
-import { X, ArrowDownCircle, FileText, Sparkles, GripVertical } from "lucide-react";
+import { X, FileText } from "lucide-react";
 
 interface PrioritySlotRowProps {
   slotNumber: number; // 1 to 5
@@ -12,7 +12,6 @@ interface PrioritySlotRowProps {
   sopText: string;
   onSopChange: (sop: string) => void;
   onClearSlot: () => void;
-  onDropProject: (e: React.DragEvent) => void;
   availableProjects?: ProjectItem[];
   onSelectProject?: (project: ProjectItem) => void;
 }
@@ -56,28 +55,10 @@ const PrioritySlotRow: React.FC<PrioritySlotRowProps> = ({
   sopText,
   onSopChange,
   onClearSlot,
-  onDropProject,
   availableProjects = [],
   onSelectProject,
 }) => {
-  const [isDragOver, setIsDragOver] = useState(false);
   const badgeInfo = rankBadges[slotNumber] || rankBadges[1];
-
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragOver(true);
-  };
-
-  const handleDragLeave = () => {
-    setIsDragOver(false);
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragOver(false);
-    onDropProject(e);
-  };
-
   const charCount = (sopText || "").length;
   const wordCount = (sopText || "").trim() ? (sopText || "").trim().split(/\s+/).length : 0;
 
@@ -86,8 +67,6 @@ const PrioritySlotRow: React.FC<PrioritySlotRowProps> = ({
       className={`rounded-2xl border transition-all duration-300 overflow-hidden bg-gradient-to-br from-[#120726]/90 via-[#0e0420]/80 to-[#070212]/95 shadow-xl ${
         project
           ? `${badgeInfo.border} shadow-[0_4px_25px_rgba(236,72,153,0.15)]`
-          : isDragOver
-          ? "border-pink-400 ring-2 ring-pink-500/50 shadow-[0_0_30px_rgba(236,72,153,0.4)]"
           : "border-pink-500/20 hover:border-pink-500/40"
       }`}
     >
@@ -107,15 +86,16 @@ const PrioritySlotRow: React.FC<PrioritySlotRowProps> = ({
         <div className="flex items-center gap-3">
           {project ? (
             <button
+              type="button"
               onClick={onClearSlot}
               className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold text-pink-300/80 hover:text-white bg-pink-950/40 hover:bg-pink-900/60 border border-pink-500/30 transition shadow-sm"
-              title="Remove from this priority slot (keeps project in wishlist)"
+              title="Remove from this preference slot (keeps project in wishlist)"
             >
               <X size={13} />
-              <span>Remove from Priority</span>
+              <span>Remove from Preference</span>
             </button>
           ) : (
-            <span className="text-xs text-zinc-500 italic">Empty priority slot</span>
+            <span className="text-xs text-zinc-500 italic">Empty preference slot</span>
           )}
         </div>
       </div>
@@ -123,12 +103,7 @@ const PrioritySlotRow: React.FC<PrioritySlotRowProps> = ({
       {/* Main Grid: Left Slot (Project Card) + Right (SOP Writing Space in front) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 p-4 sm:p-6 items-stretch">
         {/* LEFT COLUMN: Project Slot Space (Occupied or Blank) */}
-        <div
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
-          onDrop={handleDrop}
-          className="lg:col-span-5 flex flex-col justify-center"
-        >
+        <div className="lg:col-span-5 flex flex-col justify-center">
           {project ? (
             /* Occupied Slot Card */
             <div className="flex flex-col h-full rounded-xl overflow-hidden border border-pink-500/30 bg-[#0d041a] p-4 space-y-3 shadow-md relative group">
@@ -164,8 +139,8 @@ const PrioritySlotRow: React.FC<PrioritySlotRowProps> = ({
               </div>
 
               <div className="pt-2 border-t border-pink-500/10 flex items-center justify-between text-xs text-zinc-400">
-                <span className="flex items-center gap-1 text-[11px] text-pink-300/70">
-                  <GripVertical size={13} /> Drag another project here to replace
+                <span className="text-[11px] text-pink-300/70">
+                  Reorder or swap in Wishlist above to change preference
                 </span>
                 <Link
                   href={`/projects/${project.id}`}
@@ -176,25 +151,13 @@ const PrioritySlotRow: React.FC<PrioritySlotRowProps> = ({
               </div>
             </div>
           ) : (
-            /* Blank Space / Drop Target */
-            <div
-              className={`flex flex-col items-center justify-center p-6 sm:p-8 rounded-xl border-2 border-dashed transition-all duration-300 text-center min-h-[160px] ${
-                isDragOver
-                  ? "border-pink-400 bg-pink-500/15 scale-[1.02]"
-                  : "border-pink-500/30 hover:border-pink-400/60 bg-purple-950/20 hover:bg-purple-900/30"
-              }`}
-            >
-              <ArrowDownCircle
-                size={34}
-                className={`mb-2 transition-transform ${
-                  isDragOver ? "text-pink-300 scale-125" : "text-pink-400/70 group-hover:scale-110"
-                }`}
-              />
+            /* Blank Space */
+            <div className="flex flex-col items-center justify-center p-6 sm:p-8 rounded-xl border-2 border-dashed border-pink-500/30 bg-purple-950/20 text-center min-h-[160px]">
               <p className="text-sm sm:text-base font-bold text-pink-100">
-                Drop Priority #{slotNumber} Project Here
+                Preference #{slotNumber} Slot Empty
               </p>
               <p className="text-xs text-zinc-400 mt-1 max-w-xs">
-                Drag any project from your wishlist above into this space
+                Rearrange or swap projects in your Wishlist above to fill this preference.
               </p>
 
               {availableProjects.length > 0 && onSelectProject && (
@@ -246,7 +209,7 @@ const PrioritySlotRow: React.FC<PrioritySlotRowProps> = ({
             placeholder={
               project
                 ? `Write your Statement of Purpose (SOP) for "${project.project_title}"...\nExplain why you are passionate about this project, your relevant coursework or background, and what you aim to learn/build.`
-                : `Assign a project to Priority #${slotNumber} on the left to write your SOP.`
+                : `Add a project to Preference #${slotNumber} in your Wishlist above to write your SOP.`
             }
             rows={5}
             className={`w-full rounded-xl border p-3.5 text-sm transition focus:outline-none resize-y min-h-[140px] leading-relaxed ${
@@ -257,9 +220,8 @@ const PrioritySlotRow: React.FC<PrioritySlotRowProps> = ({
           />
 
           <div className="flex items-center justify-between text-xs text-zinc-500 pt-1">
-            <span className="flex items-center gap-1 text-[11px] text-zinc-400">
-              <Sparkles size={12} className="text-pink-400" />
-              Auto-saved locally. SOP is preserved even if you remove project from priority.
+            <span className="text-[11px] text-zinc-400">
+              SOP is preserved even if you remove project from preference.
             </span>
             {project && charCount > 0 && (
               <span className="text-[11px] text-emerald-400 font-medium">
