@@ -52,8 +52,8 @@ const Wishlist = () => {
         const wishlistData = await fetchJSON(`${API}/api/project/wishlist`);
         setProjects(Array.isArray(wishlistData?.tiles) ? wishlistData.tiles : []);
       } catch (err: any) {
-        console.error("My Projects load error:", err);
-        setError(err?.message || "Failed to load your projects.");
+        console.error("Wishlist load error:", err);
+        setError(err?.message || "Failed to load your wishlist.");
         setIsLoggedIn(Boolean(localStorage.getItem("access_token")));
       } finally {
         setLoading(false);
@@ -125,7 +125,7 @@ const Wishlist = () => {
     <section className="min-h-screen bg-gradient-to-b from-[#090514] via-[#140828] to-[#090514] px-4 pb-16 pt-28 text-[#f1e8f8] md:px-8">
       <div className="mx-auto max-w-c-1315">
         <div className="text-center">
-          <h1 className="mb-3 bg-gradient-to-r from-pink-400 via-fuchsia-400 to-purple-400 bg-clip-text text-4xl font-extrabold text-transparent md:text-5xl">My Projects</h1>
+          <h1 className="mb-3 bg-gradient-to-r from-pink-400 via-fuchsia-400 to-purple-400 bg-clip-text text-4xl font-extrabold text-transparent md:text-5xl">Wishlist</h1>
           <p className="text-gray-300">Your basket is ordered by when projects were added. The first five will be used for your application.</p>
           {projects.length > 5 && <p className="mt-3 text-amber-300">Only the first five projects are included. Projects after rank 5 will not be submitted.</p>}
         </div>

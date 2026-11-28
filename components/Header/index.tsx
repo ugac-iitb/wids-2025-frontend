@@ -126,7 +126,7 @@ const Header = () => {
         filtered = filtered.filter((item) => item.path !== "/mentor");
       }
 
-      // If mentee registration is not open, hide "My Projects"
+      // If mentee registration is not open, hide "Wishlist"
       if (!MENTEE_REGISTRATION_OPEN) {
         filtered = filtered.filter((item) => item.path !== "/wishlist");
       }

@@ -137,18 +137,21 @@ const ProjectDetailsPage = ({ projectId }: ProjectDetailsPageProps) => {
     );
 
   return (
-    <div className="flex flex-col items-center gap-8 p-6">
-      <ProjectDetailsCard project={project} onWishlistToggle={handleWishlistToggle} />
+    <div className="flex flex-col items-center gap-6 p-4 sm:p-6 w-full max-w-5xl mx-auto">
+      {/* Top Left Back to Projects Button */}
+      <div className="w-full flex justify-start">
+        <Link
+          href="/projects"
+          className="group inline-flex items-center gap-2 px-4 py-2 rounded-full 
+            border border-pink-500/30 bg-[#140828]/80 text-pink-200 text-sm font-semibold 
+            hover:bg-pink-500/20 hover:text-white hover:border-pink-400/60 transition-all duration-300 shadow-md backdrop-blur-sm"
+        >
+          <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
+          Back to Projects
+        </Link>
+      </div>
 
-      <Link
-        href="/projects"
-        className="group inline-flex items-center gap-2 px-5 py-2.5 rounded-full 
-          border border-zinc-700 bg-zinc-800/60 text-zinc-300 font-semibold 
-          hover:bg-zinc-700/80 hover:text-white transition-all duration-300"
-      >
-        <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
-        Back to Projects
-      </Link>
+      <ProjectDetailsCard project={project} onWishlistToggle={handleWishlistToggle} />
     </div>
   );
 };

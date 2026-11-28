@@ -21,7 +21,7 @@ const menuData: Menu[] = [
   },
   {
     id: 4,
-    title: "My Projects",
+    title: "Wishlist",
     newTab: false,
     path: "/wishlist",
   },

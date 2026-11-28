@@ -6,6 +6,7 @@ import { ProjectItem } from "@/types/projectitem";
 import { API_URL, clientID, redirectURI } from "@/lib/constants";
 import { catalogProjects } from "@/lib/catalog";
 import { apiErrorMessage } from "@/lib/apiError";
+import { Search } from "lucide-react";
 
 const API = `${API_URL}`;
 
@@ -40,8 +41,8 @@ const Project = () => {
   const [error, setError] = useState<string | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
   const [selectedDomain, setSelectedDomain] = useState("All");
-  const [selectedDifficulty, setSelectedDifficulty] = useState("All");
   const [selectedType, setSelectedType] = useState("All");
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     (async () => {
@@ -54,7 +55,7 @@ const Project = () => {
         difficulty: "",
         mentor: { id: 0, name: project.mentor_name, email: project.mentor_ldap_mail, roll_no: null, is_mentor: true },
         is_wishlisted: false,
-      } as ProjectItem));
+      } as unknown as ProjectItem));
       setProjects(catalog);
       const token = localStorage.getItem("access_token");
       setIsLoggedIn(Boolean(token));
@@ -81,20 +82,14 @@ const Project = () => {
     return ["All", ...Array.from(set).sort((a, b) => a.localeCompare(b))];
   }, [projects]);
 
-  const difficultyOptions = useMemo(() => {
-    const set = new Set<string>();
-    projects.forEach((p) => {
-      if (p.difficulty) set.add(p.difficulty);
-    });
-    return ["All", ...Array.from(set).sort((a, b) => a.localeCompare(b))];
-  }, [projects]);
-
   const typeOptions = useMemo(() => {
     return ["All", "Collaborative Project", "Guided Project"];
   }, []);
 
   const filteredProjects = useMemo(() => {
     const normalize = (val: string | undefined) => (val || "").trim().toLowerCase();
+    const query = normalize(searchQuery);
+
     const matchesTypeFn = (p: ProjectItem) => {
       if (selectedType === "All") return true;
       const dataType = normalize(p.project_type);
@@ -113,17 +108,24 @@ const Project = () => {
         p.project_domain_1 === selectedDomain ||
         p.project_domain_2 === selectedDomain;
 
-      const matchesDifficulty =
-        selectedDifficulty === "All" || p.difficulty === selectedDifficulty;
+      const title = normalize(p.project_title);
+      const mentorName = normalize(p.mentor?.name);
+      const mentorEmail = normalize(p.mentor?.email);
 
-      return matchesDomain && matchesDifficulty && matchesTypeFn(p);
+      const matchesSearch =
+        !query ||
+        title.includes(query) ||
+        mentorName.includes(query) ||
+        mentorEmail.includes(query);
+
+      return matchesDomain && matchesSearch && matchesTypeFn(p);
     });
-  }, [projects, selectedDomain, selectedDifficulty, selectedType]);
+  }, [projects, selectedDomain, selectedType, searchQuery]);
 
   const clearFilters = () => {
     setSelectedDomain("All");
-    setSelectedDifficulty("All");
     setSelectedType("All");
+    setSearchQuery("");
   };
 
   if (loading) {
@@ -244,34 +246,38 @@ const Project = () => {
           </p>
         </motion.div>
 
-        {/* Filters */}
-        <div className="mt-8 flex flex-col gap-3 items-center">
-          {/* Filters Stack Responsively */}
-          <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-4 w-full max-w-3xl">
+        {/* Search & Filters */}
+        <div className="mt-8 flex flex-col gap-4 items-center w-full max-w-3xl mx-auto">
+          {/* Search Bar for Project Title & Mentor Name */}
+          <div className="relative w-full">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search projects by project title or mentor name..."
+              className="w-full min-h-[44px] rounded-xl bg-[#140828] border border-pink-500/30 text-pink-100 placeholder-pink-300/40 px-4 py-2 pl-11 text-sm sm:text-base focus:outline-none focus:ring-2 focus:ring-pink-500/50 shadow-inner transition"
+            />
+            <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-pink-400/70 pointer-events-none" />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery("")}
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-pink-400/70 hover:text-pink-200 text-xs px-2 py-0.5 rounded-lg bg-pink-500/10 hover:bg-pink-500/20 transition"
+              >
+                Clear
+              </button>
+            )}
+          </div>
 
+          {/* Domain & Type Selectors */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 w-full">
             <div className="flex items-center gap-2 flex-1">
               <label className="text-sm text-pink-200 font-medium whitespace-nowrap">Domain</label>
               <select
                 value={selectedDomain}
                 onChange={(e) => setSelectedDomain(e.target.value)}
-                className="w-full min-h-[42px] rounded-xl bg-[#140828] border border-pink-500/25 text-pink-100 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-pink-500/40"
+                className="w-full min-h-[42px] rounded-xl bg-[#140828] border border-pink-500/25 text-pink-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pink-500/40"
               >
                 {domainOptions.map((opt) => (
-                  <option key={opt} value={opt} className="bg-[#140828] text-pink-100">
-                    {opt}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex items-center gap-2 flex-1">
-              <label className="text-sm text-pink-200 font-medium whitespace-nowrap">Difficulty</label>
-              <select
-                value={selectedDifficulty}
-                onChange={(e) => setSelectedDifficulty(e.target.value)}
-                className="w-full min-h-[42px] rounded-xl bg-[#140828] border border-pink-500/25 text-pink-100 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-pink-500/40"
-              >
-                {difficultyOptions.map((opt) => (
                   <option key={opt} value={opt} className="bg-[#140828] text-pink-100">
                     {opt}
                   </option>
@@ -284,7 +290,7 @@ const Project = () => {
               <select
                 value={selectedType}
                 onChange={(e) => setSelectedType(e.target.value)}
-                className="w-full min-h-[42px] rounded-xl bg-[#140828] border border-pink-500/25 text-pink-100 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-pink-500/40"
+                className="w-full min-h-[42px] rounded-xl bg-[#140828] border border-pink-500/25 text-pink-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pink-500/40"
               >
                 {typeOptions.map((opt) => (
                   <option key={opt} value={opt} className="bg-[#140828] text-pink-100">
@@ -294,12 +300,14 @@ const Project = () => {
               </select>
             </div>
 
-            <button
-              onClick={clearFilters}
-              className="px-4 py-2 text-sm rounded-xl border border-pink-500/30 text-pink-200 hover:bg-pink-500/15 transition"
-            >
-              Clear
-            </button>
+            {(selectedDomain !== "All" || selectedType !== "All" || searchQuery) && (
+              <button
+                onClick={clearFilters}
+                className="px-4 py-2 text-sm rounded-xl border border-pink-500/30 text-pink-200 hover:bg-pink-500/15 transition whitespace-nowrap"
+              >
+                Reset Filters
+              </button>
+            )}
           </div>
         </div>
       </div>
