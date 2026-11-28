@@ -30,6 +30,7 @@ export interface ProjectItem {
   wish_count?: number;
   preference_count?: number;
   sop: string;
+  rank?: number | null;
   updated_at: string; // or Date, depending on how you parse it
   mentor_name?: string | null;
   mentor_ldap_email?: string | null;
