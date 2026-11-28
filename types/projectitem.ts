@@ -16,7 +16,7 @@ export interface ProjectItem {
   project_type: string;
   duration_weeks: number;
   weekly_hours: number;
-  number_of_mentees: number;
+  number_of_mentees: number | null;
   pre_requisites: string;
   project_image: string;
   resources_link: string;
@@ -30,6 +30,10 @@ export interface ProjectItem {
   preference_count?: number;
   sop: string;
   updated_at: string; // or Date, depending on how you parse it
+  mentor_name?: string | null;
+  mentor_ldap_email?: string | null;
+  project_duration?: string | null;
+  prerequisites?: string | null;
 }
 
 export interface ProjectResponse {

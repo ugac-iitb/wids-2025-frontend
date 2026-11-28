@@ -16,6 +16,13 @@ const SubmissionCard = ({ project, onSopChange }: Props) => {
     difficulty,
     project_domain_1,
     project_domain_2,
+      project_description,
+      mentor_name,
+      mentor_ldap_email,
+      project_duration,
+      number_of_mentees,
+      prerequisites,
+      project_image,
   } = project;
 
   const safeSrc = `/wids-2025/images/projects/project_image_${project.id}.jpg` || "/wids-2025/images/placeholder.png";
@@ -72,6 +79,16 @@ const SubmissionCard = ({ project, onSopChange }: Props) => {
               ))}
             </div>
           )}
+
+          <div className="mt-4 space-y-2 text-sm text-gray-300">
+            {project_description && <p className="leading-relaxed">{project_description}</p>}
+            {mentor_name && <p><strong className="text-white">Mentor:</strong> {mentor_name}</p>}
+            {mentor_ldap_email && <p><strong className="text-white">Mentor LDAP email:</strong> <a className="text-purple-300 underline" href={`mailto:${mentor_ldap_email}`} onClick={(e) => e.stopPropagation()}>{mentor_ldap_email}</a></p>}
+            {project_duration && <p><strong className="text-white">Duration:</strong> {project_duration.toLowerCase().includes("week") ? project_duration : `${project_duration} weeks`}</p>}
+            {number_of_mentees != null && <p><strong className="text-white">Number of mentees:</strong> {number_of_mentees}</p>}
+            {prerequisites && <p><strong className="text-white">Prerequisites:</strong> {prerequisites}</p>}
+            {project_image && <a className="inline-block text-purple-300 underline" href={project_image} target="_blank" rel="noreferrer">Open project image</a>}
+          </div>
         </div>
 
         {/* SOP TEXTAREA */}

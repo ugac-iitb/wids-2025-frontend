@@ -11,10 +11,11 @@ const API = `${API_URL}`;
 
 interface ProjectCardProps {
   project: ProjectItem;
+  applicationRank?: number;
   onRemove?: () => void; // 👈 optional callback (used only in wishlist)
 }
 
-const ProjectCard = ({ project, onRemove }: ProjectCardProps) => {
+const ProjectCard = ({ project, onRemove, applicationRank }: ProjectCardProps) => {
   const {
     id,
     project_title,
@@ -22,14 +23,13 @@ const ProjectCard = ({ project, onRemove }: ProjectCardProps) => {
     difficulty,
     project_domain_1,
     project_domain_2,
-    project_image,
     is_wishlisted,
   } = project;
 
   const [isWishlisted, setIsWishlisted] = useState<boolean>(is_wishlisted ?? false);
   const [loading, setLoading] = useState(false);
 
-  const safeSrc = `/wids-2025/images/projects/project_image_${project.id}.jpg` || "/wids-2025/images/placeholder.png";
+  const safeSrc = `/wids-2025/images/projects/project_image_${project.id}.jpg`;
 
   const tags = [project_type, difficulty, project_domain_1, project_domain_2].filter(
     (t) => t && t.trim().length > 0
@@ -125,6 +125,10 @@ const ProjectCard = ({ project, onRemove }: ProjectCardProps) => {
             {project_title}
           </h3>
 
+          {applicationRank && <p className="mx-auto w-fit rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-200">Included · Priority #{applicationRank}</p>}
+
+          {project.project_description && <p className="text-left text-sm leading-relaxed text-gray-300">{project.project_description}</p>}
+
 
           {tags.length > 0 && (
             <div className="flex flex-wrap justify-center gap-2 mt-2">
@@ -138,6 +142,15 @@ const ProjectCard = ({ project, onRemove }: ProjectCardProps) => {
               ))}
             </div>
           )}
+
+          <div className="space-y-1 text-left text-xs text-gray-400">
+            {project.mentor_name && <p><span className="text-gray-200">Mentor:</span> {project.mentor_name}</p>}
+            {project.mentor_ldap_email && <p><span className="text-gray-200">Mentor LDAP:</span> <a className="text-purple-300 underline" href={`mailto:${project.mentor_ldap_email}`} onClick={(e) => e.stopPropagation()}>{project.mentor_ldap_email}</a></p>}
+            {project.project_duration && <p><span className="text-gray-200">Duration:</span> {project.project_duration.toLowerCase().includes("week") ? project.project_duration : `${project.project_duration} weeks`}</p>}
+            {project.number_of_mentees != null && <p><span className="text-gray-200">Mentees:</span> {project.number_of_mentees}</p>}
+            {project.prerequisites && <p className="pt-1"><span className="text-gray-200">Prerequisites:</span> {project.prerequisites}</p>}
+            {project.project_image && <a className="inline-block pt-1 text-purple-300 underline" href={project.project_image} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>Open project image</a>}
+          </div>
 
           <div className="border-t border-pink-500/15 mx-auto w-2/3 mt-3"></div>
 
