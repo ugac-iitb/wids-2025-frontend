@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useRef, useCallback } from "react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { ProjectItem } from "@/types/projectitem";
 import { API_URL, clientID, redirectURI, MENTEE_REGISTRATION_OPEN } from "@/lib/constants";
 import { apiErrorMessage } from "@/lib/apiError";
@@ -59,10 +59,11 @@ const Wishlist = () => {
   // Swap state: stores the projectId of the card currently selected for swap
   const [swappingProjectId, setSwappingProjectId] = useState<number | null>(null);
 
-  // Debounced SOP saver ref
+  // Debounced timers for backend saves
   const sopSaveTimeouts = useRef<Record<number, NodeJS.Timeout>>({});
+  const orderSaveTimeout = useRef<NodeJS.Timeout | null>(null);
 
-  // 1. Initial Load
+  // 1. Initial Load: Fetch from backend and restore preference order and draft SOPs
   useEffect(() => {
     (async () => {
       try {
@@ -81,13 +82,17 @@ const Wishlist = () => {
           return;
         }
 
-        // Fetch user's wishlist
+        // Fetch user's wishlist (backend orders by wishlists__created_at, preserving preference order)
         const wishlistData = await fetchJSON(`${API}/api/project/wishlist`);
         const tiles: ProjectItem[] = Array.isArray(wishlistData?.tiles) ? wishlistData.tiles : [];
-        setWishlist(tiles);
 
-        // Extract any existing SOPs
+        // Extract draft SOPs from backend, merging with any local fallback
         const initialSops: Record<number, string> = {};
+        try {
+          const localSops = JSON.parse(localStorage.getItem("wids_draft_sops") || "{}");
+          Object.assign(initialSops, localSops);
+        } catch {}
+
         tiles.forEach((p) => {
           if (p.sop) {
             initialSops[p.id] = p.sop;
@@ -95,8 +100,9 @@ const Wishlist = () => {
         });
         setSops(initialSops);
 
-        // "the blank spaces are occupied by default by the projects they selected the first while adding them to wishlist."
-        // Initialize the 5 preference slots with the first 5 wishlist items
+        setWishlist(tiles);
+
+        // Initialize 5 preference slots with the first 5 wishlist items
         const initialSlots: (ProjectItem | null)[] = [null, null, null, null, null];
         for (let i = 0; i < 5; i++) {
           if (tiles[i]) {
@@ -114,8 +120,14 @@ const Wishlist = () => {
     })();
   }, []);
 
-  // Save SOP to backend draft
+  // Save SOP to backend draft and localStorage
   const saveSopToBackend = useCallback((projectId: number, sopText: string) => {
+    try {
+      const stored = JSON.parse(localStorage.getItem("wids_draft_sops") || "{}");
+      stored[projectId] = sopText;
+      localStorage.setItem("wids_draft_sops", JSON.stringify(stored));
+    } catch {}
+
     if (sopSaveTimeouts.current[projectId]) {
       clearTimeout(sopSaveTimeouts.current[projectId]);
     }
@@ -130,6 +142,28 @@ const Wishlist = () => {
         console.warn("Auto-save draft SOP failed:", e);
       }
     }, 600);
+  }, []);
+
+  // Save preference order to backend and localStorage
+  const saveOrderToBackend = useCallback((projectIds: number[]) => {
+    try {
+      localStorage.setItem("wids_wishlist_order", JSON.stringify(projectIds));
+    } catch {}
+
+    if (orderSaveTimeout.current) {
+      clearTimeout(orderSaveTimeout.current);
+    }
+    orderSaveTimeout.current = setTimeout(async () => {
+      try {
+        await fetchJSON(`${API}/api/project/wishlist/reorder`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ project_ids: projectIds }),
+        });
+      } catch (e) {
+        console.warn("Auto-save preference order failed:", e);
+      }
+    }, 400);
   }, []);
 
   const handleSopChange = (projectId: number, text: string) => {
@@ -179,6 +213,9 @@ const Wishlist = () => {
         return nextSlots;
       });
 
+      // Persist new order
+      saveOrderToBackend(copy.map((p) => p.id));
+
       return copy;
     });
   };
@@ -212,6 +249,9 @@ const Wishlist = () => {
         return nextSlots;
       });
 
+      // Persist new order
+      saveOrderToBackend(copy.map((p) => p.id));
+
       return copy;
     });
     setDraggedWishlistIndex(null);
@@ -228,13 +268,14 @@ const Wishlist = () => {
         setWishlist((prevWishlist) => {
           const idx = prevWishlist.findIndex((p) => p.id === removedProject.id);
           if (idx !== -1 && prevWishlist.length > 5) {
-            // Move project after the top 5 preferences so a lower project can move up
+            // Move project after the top 5 preferences so lower project moves up
             const copy = [...prevWishlist];
             const [item] = copy.splice(idx, 1);
             copy.splice(5, 0, item);
             if (copy[slotIdx]) {
               nextSlots[slotIdx] = copy[slotIdx];
             }
+            saveOrderToBackend(copy.map((p) => p.id));
             return copy;
           }
           return prevWishlist;
@@ -264,6 +305,7 @@ const Wishlist = () => {
         }
         return nextSlots;
       });
+      saveOrderToBackend(copy.map((p) => p.id));
       return copy;
     });
   };
@@ -285,6 +327,7 @@ const Wishlist = () => {
           }
           return nextSlots;
         });
+        saveOrderToBackend(updated.map((p) => p.id));
         return updated;
       });
       if (swappingProjectId === projectId) {
@@ -307,7 +350,6 @@ const Wishlist = () => {
       return;
     }
 
-    // Required count: min(5, wishlist.length)
     const requiredCount = Math.min(5, wishlist.length);
     const activeSlots = preferenceSlots.slice(0, requiredCount);
 
@@ -520,7 +562,10 @@ const Wishlist = () => {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 gap-6">
+            <motion.div
+              layout
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 gap-6"
+            >
               {wishlist.map((project, idx) => {
                 const preferenceRank = getPreferenceRank(project.id);
                 const currentSop = sops[project.id];
@@ -528,35 +573,45 @@ const Wishlist = () => {
                 const isSwapTarget = swappingProjectId !== null && swappingProjectId !== project.id;
 
                 return (
-                  <WishlistProjectCard
+                  <motion.div
                     key={project.id}
-                    project={project}
-                    sop={currentSop}
-                    preferenceRank={preferenceRank}
-                    onRemove={() => handleRemoveFromWishlist(project.id)}
-                    isSwapSource={isSwapSource}
-                    isSwapTarget={isSwapTarget}
-                    onSwapClick={() => handleSwapClick(project.id)}
-                    isDragging={draggedWishlistIndex === idx}
-                    onDragStart={(e) => handleWishlistDragStart(e, idx)}
-                    onDragOver={handleWishlistDragOver}
-                    onDrop={(e) => handleWishlistDrop(e, idx)}
-                  />
+                    layout
+                    transition={{
+                      type: "spring",
+                      damping: 24,
+                      stiffness: 280,
+                    }}
+                    className="h-full"
+                  >
+                    <WishlistProjectCard
+                      project={project}
+                      sop={currentSop}
+                      preferenceRank={preferenceRank}
+                      onRemove={() => handleRemoveFromWishlist(project.id)}
+                      isSwapSource={isSwapSource}
+                      isSwapTarget={isSwapTarget}
+                      onSwapClick={() => handleSwapClick(project.id)}
+                      isDragging={draggedWishlistIndex === idx}
+                      onDragStart={(e) => handleWishlistDragStart(e, idx)}
+                      onDragOver={handleWishlistDragOver}
+                      onDrop={(e) => handleWishlistDrop(e, idx)}
+                    />
+                  </motion.div>
                 );
               })}
-            </div>
+            </motion.div>
           )}
         </div>
 
         {/* ---------------------------------------------------- */}
-        {/* SECTION 2: SOP VIEW (BOTTOM) - 5 PREFERENCE SLOTS    */}
+        {/* SECTION 2: SOP VIEW (BOTTOM)                         */}
         {/* ---------------------------------------------------- */}
         <div className="pt-6">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-4 border-b border-pink-500/20 mb-6 gap-2">
             <div>
               <h2 className="text-2xl font-bold text-white flex items-center gap-2">
                 <FileText className="text-pink-400" size={24} />
-                SOP View &amp; Preference Slots (1 to 5)
+                SOP View
               </h2>
               <p className="text-xs text-zinc-400 mt-1">
                 Review your top 5 preferences below and write your Statement of Purpose (SOP) in front of each slot.
@@ -578,22 +633,31 @@ const Wishlist = () => {
               const sopText = project ? sops[project.id] || "" : "";
 
               return (
-                <PrioritySlotRow
+                <motion.div
                   key={slotNum}
-                  slotNumber={slotNum}
-                  project={project}
-                  sopText={sopText}
-                  onSopChange={(text) => {
-                    if (project) {
-                      handleSopChange(project.id, text);
-                    }
+                  layout
+                  transition={{
+                    type: "spring",
+                    damping: 24,
+                    stiffness: 280,
                   }}
-                  onClearSlot={() => clearPreferenceSlot(slotIdx)}
-                  availableProjects={wishlist}
-                  onSelectProject={(selectedProject) =>
-                    assignProjectToSlot(selectedProject, slotNum)
-                  }
-                />
+                >
+                  <PrioritySlotRow
+                    slotNumber={slotNum}
+                    project={project}
+                    sopText={sopText}
+                    onSopChange={(text) => {
+                      if (project) {
+                        handleSopChange(project.id, text);
+                      }
+                    }}
+                    onClearSlot={() => clearPreferenceSlot(slotIdx)}
+                    availableProjects={wishlist}
+                    onSelectProject={(selectedProject) =>
+                      assignProjectToSlot(selectedProject, slotNum)
+                    }
+                  />
+                </motion.div>
               );
             })}
           </div>

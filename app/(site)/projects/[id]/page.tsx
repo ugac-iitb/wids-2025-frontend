@@ -1,4 +1,5 @@
 import { Metadata } from "next";
+import { Suspense } from "react";
 import ProjectDetails from "@/components/ProjectDetails";
 
 export const metadata: Metadata = {
@@ -17,9 +18,9 @@ const ProjectPage = async ({ params }: { params: Promise<{ id?: string | null }>
     <section className="overflow-hidden pb-25 pt-25 lg:pb-32.5 lg:pt-30 xl:pb-37.5 xl:pt-35">
       <div className="animate_top mx-auto max-w-5xl text-center">
         {id ? (
-          <>
+          <Suspense fallback={<div className="text-gray-400 py-16">Loading project details...</div>}>
             <ProjectDetails projectId={id} />
-          </>
+          </Suspense>
         ) : (
           <div className="text-red-300">
             <p>Project id is missing from the route.</p>
