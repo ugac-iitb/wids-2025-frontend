@@ -19,6 +19,7 @@ export interface ProjectItem {
   number_of_mentees: number | null;
   pre_requisites: string;
   project_image: string;
+  project_image_drive_link?: string;
   resources_link: string;
   previously_completed: boolean;
   project_experience: string;
