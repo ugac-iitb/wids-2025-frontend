@@ -10,7 +10,6 @@ import {
   FileText,
   CheckCircle2,
   ArrowLeftRight,
-  X,
 } from "lucide-react";
 
 interface WishlistProjectCardProps {
@@ -64,22 +63,23 @@ const WishlistProjectCard: React.FC<WishlistProjectCardProps> = ({
       onDragStart={onDragStart}
       onDragOver={onDragOver}
       onDrop={onDrop}
-      className={`flex flex-col overflow-hidden rounded-2xl cursor-grab active:cursor-grabbing select-none
-                 bg-gradient-to-br from-[#180d2c]/90 via-[#130724]/80 to-[#0a0316]/95
+      className={`flex flex-col h-full overflow-hidden rounded-2xl select-none
+                 bg-gradient-to-br from-[#180d2c]/95 via-[#130724]/90 to-[#0a0316]/95
                  border transition-all duration-300 group relative
                  ${
-                   isSwapSource
-                     ? "border-amber-400 ring-2 ring-amber-400 shadow-[0_0_30px_rgba(251,191,36,0.45)]"
+                   isDragging
+                     ? "opacity-95 scale-105 -rotate-2 -translate-y-4 shadow-[0_30px_60px_rgba(236,72,153,0.6)] ring-2 ring-pink-400 z-50 cursor-grabbing bg-[#25103f]"
+                     : isSwapSource
+                     ? "border-amber-400 ring-2 ring-amber-400 shadow-[0_0_30px_rgba(251,191,36,0.45)] cursor-grab active:cursor-grabbing"
                      : isSwapTarget
-                     ? "border-pink-400/80 ring-1 ring-pink-400/50 shadow-[0_0_25px_rgba(236,72,153,0.3)] hover:scale-[1.01]"
+                     ? "border-pink-400/80 ring-1 ring-pink-400/50 shadow-[0_0_25px_rgba(236,72,153,0.3)] hover:scale-[1.01] cursor-grab active:cursor-grabbing"
                      : preferenceRank
-                     ? "border-pink-500/60 shadow-[0_0_30px_rgba(236,72,153,0.35)] ring-1 ring-pink-400/40"
-                     : "border-pink-500/20 shadow-lg hover:border-pink-400/50 hover:shadow-[0_0_25px_rgba(236,72,153,0.25)]"
-                 }
-                 ${isDragging ? "opacity-40 scale-95" : "hover:-translate-y-1.5"}`}
+                     ? "border-pink-500/60 shadow-[0_0_30px_rgba(236,72,153,0.35)] ring-1 ring-pink-400/40 hover:-translate-y-1.5 hover:shadow-[0_15px_30px_rgba(236,72,153,0.3)] cursor-grab active:cursor-grabbing"
+                     : "border-pink-500/20 shadow-lg hover:border-pink-400/50 hover:-translate-y-1.5 hover:shadow-[0_15px_30px_rgba(236,72,153,0.25)] cursor-grab active:cursor-grabbing"
+                 }`}
     >
       {/* Top Banner: Preference indicator & Drag to rearrange */}
-      <div className="flex items-center justify-between px-4 py-2 bg-[#0c0418]/90 border-b border-pink-500/15 text-xs">
+      <div className="flex items-center justify-between px-4 py-2 bg-[#0c0418]/90 border-b border-pink-500/15 text-xs shrink-0">
         <div className="flex items-center gap-1.5 text-pink-300/80 font-medium">
           <GripVertical size={14} className="text-pink-400/60" />
           <span>Drag to rearrange</span>
@@ -95,8 +95,8 @@ const WishlistProjectCard: React.FC<WishlistProjectCardProps> = ({
         )}
       </div>
 
-      {/* Image Area */}
-      <div className="relative w-full p-3 flex items-center justify-center bg-[#070210]">
+      {/* Image Area (Consistent Height) */}
+      <div className="relative w-full p-3 flex items-center justify-center bg-[#070210] shrink-0">
         <div className="relative w-full h-40 sm:h-44 overflow-hidden rounded-xl">
           <Link href={`/projects/${id}?from=wishlist`} aria-label={`Open project: ${project_title}`} className="block h-full">
             <Image
@@ -109,103 +109,109 @@ const WishlistProjectCard: React.FC<WishlistProjectCardProps> = ({
         </div>
       </div>
 
-      {/* Content Area */}
-      <div className="flex flex-col flex-1 px-5 py-4 space-y-3 text-center">
-        <h3 className="line-clamp-2 text-base sm:text-lg font-semibold text-pink-100 group-hover:text-pink-300 transition-colors">
-          <Link href={`/projects/${id}?from=wishlist`} className="hover:text-pink-300 transition-colors">
-            {project_title}
-          </Link>
-        </h3>
+      {/* Content Area (Consistent Heights for Equal Card Sizing) */}
+      <div className="flex flex-col flex-1 px-5 py-4 text-center justify-between">
+        <div className="space-y-2">
+          {/* Title with Fixed Height so 1-line and 2-line titles occupy exact same space */}
+          <div className="h-14 flex items-center justify-center">
+            <h3 className="line-clamp-2 text-base sm:text-lg font-semibold text-pink-100 group-hover:text-pink-300 transition-colors leading-snug">
+              <Link href={`/projects/${id}?from=wishlist`} className="hover:text-pink-300 transition-colors">
+                {project_title}
+              </Link>
+            </h3>
+          </div>
 
-        <p className="text-xs sm:text-sm text-purple-200 font-medium">
-          {project.mentor_name || project.mentor?.name || "Mentor"}
-        </p>
+          {/* Mentor Name (Consistent Height) */}
+          <p className="h-5 flex items-center justify-center text-xs sm:text-sm text-purple-200 font-medium truncate">
+            {project.mentor_name || project.mentor?.name || "Mentor to be announced"}
+          </p>
 
-        {/* Tags */}
-        {tags.length > 0 && (
-          <div className="flex flex-wrap justify-center gap-1.5">
-            {tags.map((tag, i) => (
+          {/* Tags (Consistent Height) */}
+          <div className="h-7 flex items-center justify-center gap-1.5 overflow-hidden">
+            {tags.slice(0, 3).map((tag, i) => (
               <span
                 key={i}
-                className="px-2.5 py-0.5 text-[11px] font-medium rounded-full bg-pink-500/10 text-pink-300 border border-pink-400/20"
+                className="px-2.5 py-0.5 text-[11px] font-medium rounded-full bg-pink-500/10 text-pink-300 border border-pink-400/20 truncate max-w-[130px]"
               >
                 {tag}
               </span>
             ))}
           </div>
-        )}
 
-        {/* SOP Status Badge */}
-        <div className="pt-2">
-          {hasSop ? (
-            <div
-              title={sop}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-pink-500/15 text-pink-200 border border-pink-400/30 shadow-sm max-w-full truncate"
-            >
-              <FileText size={13} className="text-pink-400 shrink-0" />
-              <span className="truncate">SOP: &ldquo;{sopSnippet}&rdquo;</span>
-            </div>
-          ) : (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-zinc-800/80 text-zinc-400 border border-zinc-700/60">
-              <FileText size={13} className="text-zinc-500 shrink-0" />
-              <span>No SOP</span>
-            </div>
-          )}
+          {/* SOP Status Badge (Consistent Height) */}
+          <div className="h-8 flex items-center justify-center pt-1">
+            {hasSop ? (
+              <div
+                title={sop}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-pink-500/15 text-pink-200 border border-pink-400/30 shadow-sm max-w-full truncate"
+              >
+                <FileText size={13} className="text-pink-400 shrink-0" />
+                <span className="truncate">SOP: &ldquo;{sopSnippet}&rdquo;</span>
+              </div>
+            ) : (
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-zinc-800/80 text-zinc-400 border border-zinc-700/60">
+                <FileText size={13} className="text-zinc-500 shrink-0" />
+                <span>No SOP</span>
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* Divider */}
-        <div className="border-t border-pink-500/15 mx-auto w-2/3 my-2"></div>
+        <div>
+          {/* Divider */}
+          <div className="border-t border-pink-500/15 mx-auto w-2/3 my-2.5"></div>
 
-        {/* Footer Actions */}
-        <div className="flex items-center justify-between gap-2 pt-1">
-          {/* Swap Button: lights up when another card is active for swap */}
-          {onSwapClick && (
+          {/* Footer Actions */}
+          <div className="flex items-center justify-between gap-2 pt-1">
+            {/* Swap Button */}
+            {onSwapClick && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSwapClick();
+                }}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs rounded-full transition shadow-sm ${
+                  isSwapSource
+                    ? "bg-amber-400 text-black border border-amber-300 ring-2 ring-amber-300 font-bold animate-pulse"
+                    : isSwapTarget
+                    ? "bg-gradient-to-r from-pink-500 via-fuchsia-500 to-purple-600 text-white border border-pink-300 ring-2 ring-pink-300 shadow-[0_0_20px_rgba(236,72,153,0.9)] font-extrabold animate-pulse hover:scale-105"
+                    : "bg-purple-950/60 text-purple-200 hover:text-white hover:bg-pink-500/20 border border-pink-500/30 font-medium"
+                }`}
+                title={
+                  isSwapSource
+                    ? "Click to cancel swap"
+                    : isSwapTarget
+                    ? "Click to swap preferences with this project"
+                    : "Swap preference with another project"
+                }
+              >
+                <ArrowLeftRight size={13} className={isSwapTarget ? "animate-bounce" : ""} />
+                <span>
+                  {isSwapSource
+                    ? "Cancel Swap"
+                    : isSwapTarget
+                    ? "Swap with this"
+                    : "Swap"}
+                </span>
+              </button>
+            )}
+
+            {/* Remove from Wishlist Button */}
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                onSwapClick();
+                onRemove();
               }}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs rounded-full transition shadow-sm ${
-                isSwapSource
-                  ? "bg-amber-400 text-black border border-amber-300 ring-2 ring-amber-300 font-bold animate-pulse"
-                  : isSwapTarget
-                  ? "bg-gradient-to-r from-pink-500 via-fuchsia-500 to-purple-600 text-white border border-pink-300 ring-2 ring-pink-300 shadow-[0_0_20px_rgba(236,72,153,0.9)] font-extrabold animate-pulse hover:scale-105"
-                  : "bg-purple-950/60 text-purple-200 hover:text-white hover:bg-pink-500/20 border border-pink-500/30 font-medium"
-              }`}
-              title={
-                isSwapSource
-                  ? "Click to cancel swap"
-                  : isSwapTarget
-                  ? "Click to swap preferences with this project"
-                  : "Swap preference with another project"
-              }
+              className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-full
+                         text-red-300 hover:text-red-200 bg-red-950/30 hover:bg-red-900/40 border border-red-500/30 transition"
+              title="Remove from wishlist"
             >
-              <ArrowLeftRight size={13} className={isSwapTarget ? "animate-bounce" : ""} />
-              <span>
-                {isSwapSource
-                  ? "Cancel Swap"
-                  : isSwapTarget
-                  ? "Swap with this"
-                  : "Swap"}
-              </span>
+              <HeartOff size={13} />
+              <span className="hidden sm:inline">Remove</span>
             </button>
-          )}
-
-          {/* Remove from Wishlist Button */}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onRemove();
-            }}
-            className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-full
-                       text-red-300 hover:text-red-200 bg-red-950/30 hover:bg-red-900/40 border border-red-500/30 transition"
-            title="Remove from wishlist"
-          >
-            <HeartOff size={13} />
-            <span className="hidden sm:inline">Remove</span>
-          </button>
+          </div>
         </div>
       </div>
     </div>

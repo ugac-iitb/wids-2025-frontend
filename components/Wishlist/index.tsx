@@ -576,12 +576,14 @@ const Wishlist = () => {
                   <motion.div
                     key={project.id}
                     layout
+                    whileHover={{ y: -4 }}
+                    whileTap={{ scale: 1.03, y: -8, rotate: -0.5 }}
                     transition={{
                       type: "spring",
                       damping: 24,
                       stiffness: 280,
                     }}
-                    className="h-full"
+                    className="h-full flex flex-col"
                   >
                     <WishlistProjectCard
                       project={project}
