@@ -2,20 +2,17 @@
 
 import React from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { motion } from "framer-motion";
 import { ProjectItem } from "@/types/projectitem";
 
 type ProjectDetailsCardProps = {
   project: ProjectItem;
   onWishlistToggle: () => void;
-  fromWishlist?: boolean;
 };
 
 const ProjectDetailsCard = ({
   project,
   onWishlistToggle,
-  fromWishlist,
 }: ProjectDetailsCardProps) => {
   const isWishlisted = !!project.is_wishlisted;
   const imgSrc = `/wids-2025/images/projects/project_image_${project.id}.jpg`;
@@ -47,30 +44,21 @@ const ProjectDetailsCard = ({
         <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-purple-600/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="relative z-10 space-y-4">
-          {/* Top Bar: Back Button at top-left leading along diagonal into Badges and Title */}
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <Link
-              href={fromWishlist ? "/wishlist" : "/projects"}
-              className="inline-flex items-center px-4 py-2 rounded-full border border-pink-500/30 bg-[#140828]/90 text-pink-200 text-xs sm:text-sm font-semibold hover:bg-pink-500/20 hover:text-white hover:border-pink-400/60 transition-all duration-300 shadow-sm"
-            >
-              ← {fromWishlist ? "Back to Wishlist" : "Back to Projects"}
-            </Link>
-
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="px-3 py-1 rounded-full font-bold bg-pink-500/20 text-pink-300 border border-pink-400/30">
-                Project #{project.id}
+          {/* Metadata badges */}
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="px-3 py-1 rounded-full font-bold bg-pink-500/20 text-pink-300 border border-pink-400/30">
+              Project #{project.id}
+            </span>
+            {project.project_type && (
+              <span className="px-3 py-1 rounded-full font-semibold bg-purple-500/20 text-purple-200 border border-purple-400/30">
+                {project.project_type}
               </span>
-              {project.project_type && (
-                <span className="px-3 py-1 rounded-full font-semibold bg-purple-500/20 text-purple-200 border border-purple-400/30">
-                  {project.project_type}
-                </span>
-              )}
-              {project.project_domain_1 && (
-                <span className="px-3 py-1 rounded-full font-semibold bg-cyan-500/15 text-cyan-200 border border-cyan-400/30">
-                  {project.project_domain_1}
-                </span>
-              )}
-            </div>
+            )}
+            {project.project_domain_1 && (
+              <span className="px-3 py-1 rounded-full font-semibold bg-cyan-500/15 text-cyan-200 border border-cyan-400/30">
+                {project.project_domain_1}
+              </span>
+            )}
           </div>
 
           {/* Main Title (Full Width) */}

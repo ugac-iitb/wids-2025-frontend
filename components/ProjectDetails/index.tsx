@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import ProjectDetailsCard from "./ProjectDetailsCard";
 import { ProjectItem } from "@/types/projectitem";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { API_URL, MENTEE_REGISTRATION_OPEN } from "@/lib/constants";
 import { getCatalogProject } from "@/lib/catalog";
@@ -139,11 +140,20 @@ const ProjectDetailsPage = ({ projectId }: ProjectDetailsPageProps) => {
     );
 
   return (
-    <div className="w-full flex flex-col items-start">
+    <div className="w-full flex flex-col items-start gap-4">
+      {/* Top Left Back Button (Outside the Project Name Section) */}
+      <div className="flex justify-start">
+        <Link
+          href={fromWishlist ? "/wishlist" : "/projects"}
+          className="inline-flex items-center px-4 py-2 rounded-full border border-pink-500/30 bg-[#140828]/90 text-pink-200 text-xs sm:text-sm font-semibold hover:bg-pink-500/20 hover:text-white hover:border-pink-400/60 transition-all duration-300 shadow-sm"
+        >
+          ← {fromWishlist ? "Back to Wishlist" : "Back to Projects"}
+        </Link>
+      </div>
+
       <ProjectDetailsCard
         project={project}
         onWishlistToggle={handleWishlistToggle}
-        fromWishlist={fromWishlist}
       />
     </div>
   );
