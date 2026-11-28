@@ -128,7 +128,7 @@ const PrioritySlotRow: React.FC<PrioritySlotRowProps> = ({
                   </div>
                   <div className="flex-1 min-w-0 text-left">
                     <h4 className="line-clamp-2 text-sm sm:text-base font-bold text-pink-100 hover:text-pink-300 transition-colors">
-                      <Link href={`/projects/${project.id}?from=wishlist`}>{project.project_title}</Link>
+                      <Link href={`/projects/${project.id}`}>{project.project_title}</Link>
                     </h4>
                     <p className="text-xs text-purple-200 mt-1 truncate">
                       {project.mentor_name || project.mentor?.name || "Mentor"}
@@ -153,7 +153,7 @@ const PrioritySlotRow: React.FC<PrioritySlotRowProps> = ({
                     Reorder or swap in Wishlist above to change preference
                   </span>
                   <Link
-                    href={`/projects/${project.id}?from=wishlist`}
+                    href={`/projects/${project.id}`}
                     className="text-pink-400 hover:text-pink-300 underline text-xs ml-auto"
                   >
                     View Details

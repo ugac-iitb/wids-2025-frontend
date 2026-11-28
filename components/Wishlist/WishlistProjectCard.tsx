@@ -98,7 +98,7 @@ const WishlistProjectCard: React.FC<WishlistProjectCardProps> = ({
       {/* Image Area (Consistent Height) */}
       <div className="relative w-full p-3 flex items-center justify-center bg-[#070210] shrink-0">
         <div className="relative w-full h-40 sm:h-44 overflow-hidden rounded-xl">
-          <Link href={`/projects/${id}?from=wishlist`} aria-label={`Open project: ${project_title}`} className="block h-full">
+          <Link href={`/projects/${id}`} aria-label={`Open project: ${project_title}`} className="block h-full">
             <Image
               src={safeSrc}
               alt={project_title || "Project image"}
@@ -115,7 +115,7 @@ const WishlistProjectCard: React.FC<WishlistProjectCardProps> = ({
           {/* Title with Fixed Height so 1-line and 2-line titles occupy exact same space */}
           <div className="h-14 flex items-center justify-center">
             <h3 className="line-clamp-2 text-base sm:text-lg font-semibold text-pink-100 group-hover:text-pink-300 transition-colors leading-snug">
-              <Link href={`/projects/${id}?from=wishlist`} className="hover:text-pink-300 transition-colors">
+              <Link href={`/projects/${id}`} className="hover:text-pink-300 transition-colors">
                 {project_title}
               </Link>
             </h3>

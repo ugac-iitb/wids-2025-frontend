@@ -3,8 +3,7 @@
 import React, { useEffect, useState } from "react";
 import ProjectDetailsCard from "./ProjectDetailsCard";
 import { ProjectItem } from "@/types/projectitem";
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { API_URL, MENTEE_REGISTRATION_OPEN } from "@/lib/constants";
 import { getCatalogProject } from "@/lib/catalog";
 import { apiErrorMessage } from "@/lib/apiError";
@@ -16,8 +15,39 @@ type ProjectDetailsPageProps = {
 const API = API_URL.replace(/\/+$/, ""); // ensure no trailing slash
 
 const ProjectDetailsPage = ({ projectId }: ProjectDetailsPageProps) => {
-  const searchParams = useSearchParams();
-  const fromWishlist = searchParams.get("from") === "wishlist";
+  const router = useRouter();
+
+  const handleBack = () => {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/projects");
+    }
+  };
+
+  const renderBackButton = () => (
+    <button
+      type="button"
+      onClick={handleBack}
+      aria-label="Go back"
+      title="Go back"
+      className="fixed top-20 left-4 sm:top-24 sm:left-6 z-40 group flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-full border border-pink-500/35 bg-[#140828]/90 text-pink-200 hover:text-white hover:border-pink-400 hover:bg-pink-600/30 backdrop-blur-md shadow-xl shadow-black/50 transition-all duration-300 hover:scale-110 active:scale-95"
+    >
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="w-5 h-5 transition-transform duration-300 group-hover:-translate-x-0.5"
+      >
+        <path d="M19 12H5" />
+        <path d="M12 19l-7-7 7-7" />
+      </svg>
+    </button>
+  );
 
   const [project, setProject] = useState<ProjectItem | null>(null);
   const [loading, setLoading] = useState(true);
@@ -120,36 +150,40 @@ const ProjectDetailsPage = ({ projectId }: ProjectDetailsPageProps) => {
   };
 
   if (loading)
-    return <div className="text-center text-gray-400 mt-10">Loading project details...</div>;
+    return (
+      <div className="relative w-full">
+        {renderBackButton()}
+        <div className="text-center text-gray-400 mt-10">Loading project details...</div>
+      </div>
+    );
 
   if (error)
     return (
-      <div className="text-red-400 text-center mt-10">
-        <h2 className="text-2xl font-semibold mb-3">Error</h2>
-        <p>{error}</p>
+      <div className="relative w-full">
+        {renderBackButton()}
+        <div className="text-red-400 text-center mt-10">
+          <h2 className="text-2xl font-semibold mb-3">Error</h2>
+          <p>{error}</p>
+        </div>
       </div>
     );
 
   if (!project)
     return (
-      <div className="text-gray-400 text-center mt-10">
-        <h2 className="text-2xl font-semibold mb-3">Project Not Found</h2>
-        <p>This is the project ID received: {projectId}</p>
-        <p>Please check the project ID or return to the Projects page.</p>
+      <div className="relative w-full">
+        {renderBackButton()}
+        <div className="text-gray-400 text-center mt-10">
+          <h2 className="text-2xl font-semibold mb-3">Project Not Found</h2>
+          <p>This is the project ID received: {projectId}</p>
+          <p>Please check the project ID or return to the Projects page.</p>
+        </div>
       </div>
     );
 
   return (
-    <div className="w-full flex flex-col items-start gap-4">
-      {/* Top Left Back Button (Outside the Project Name Section) */}
-      <div className="flex justify-start">
-        <Link
-          href={fromWishlist ? "/wishlist" : "/projects"}
-          className="inline-flex items-center px-4 py-2 rounded-full border border-pink-500/30 bg-[#140828]/90 text-pink-200 text-xs sm:text-sm font-semibold hover:bg-pink-500/20 hover:text-white hover:border-pink-400/60 transition-all duration-300 shadow-sm"
-        >
-          ← {fromWishlist ? "Back to Wishlist" : "Back to Projects"}
-        </Link>
-      </div>
+    <div className="w-full flex flex-col items-start">
+      {/* Fixed Far Top-Left Back Arrow Button (Impervious to scrolling) */}
+      {renderBackButton()}
 
       <ProjectDetailsCard
         project={project}
