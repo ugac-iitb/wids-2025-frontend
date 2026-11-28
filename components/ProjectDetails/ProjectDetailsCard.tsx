@@ -16,11 +16,6 @@ const ProjectDetailsCard = ({
 }: ProjectDetailsCardProps) => {
   const isWishlisted = !!project.is_wishlisted;
   const imgSrc = `/wids-2025/images/projects/project_image_${project.id}.jpg`;
-  const tags = [
-    project.project_type,
-    project.project_domain_1,
-    project.project_domain_2,
-  ].filter((t): t is string => Boolean(t && t.trim().length > 0));
 
   const durationDisplay = project.duration_weeks
     ? String(project.duration_weeks).toLowerCase().includes("week")
@@ -44,7 +39,7 @@ const ProjectDetailsCard = ({
         <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-purple-600/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="relative z-10 space-y-4">
-          {/* Metadata badges */}
+          {/* Metadata badges on top (Project ID, Category, and Domains) */}
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="px-3 py-1 rounded-full font-bold bg-pink-500/20 text-pink-300 border border-pink-400/30">
               Project #{project.id}
@@ -59,26 +54,17 @@ const ProjectDetailsCard = ({
                 {project.project_domain_1}
               </span>
             )}
+            {project.project_domain_2 && (
+              <span className="px-3 py-1 rounded-full font-semibold bg-pink-500/15 text-pink-200 border border-pink-400/30">
+                {project.project_domain_2}
+              </span>
+            )}
           </div>
 
           {/* Main Title (Full Width) */}
           <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-pink-100 via-fuchsia-100 to-purple-200 leading-tight pt-1">
             {project.project_title}
           </h1>
-
-          {/* Tags */}
-          {tags.length > 0 && (
-            <div className="flex flex-wrap gap-2 pt-1">
-              {tags.map((tag, i) => (
-                <span
-                  key={i}
-                  className="px-3 py-1 text-xs font-medium rounded-full bg-pink-500/10 text-pink-300 border border-pink-400/20"
-                >
-                  {tag}
-                </span>
-              ))}
-            </div>
-          )}
         </div>
       </div>
 
