@@ -15,10 +15,10 @@ const ProjectPage = async ({ params }: { params: Promise<{ id?: string | null }>
   const id = rawId === null || rawId === undefined ? "" : String(rawId);
 
   return (
-    <section className="overflow-hidden pb-25 pt-25 lg:pb-32.5 lg:pt-30 xl:pb-37.5 xl:pt-35">
-      <div className="animate_top mx-auto max-w-5xl text-center">
+    <section className="overflow-hidden pb-20 pt-24 lg:pb-28 lg:pt-28">
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-left">
         {id ? (
-          <Suspense fallback={<div className="text-gray-400 py-16">Loading project details...</div>}>
+          <Suspense fallback={<div className="text-gray-400 py-16 text-center">Loading project details...</div>}>
             <ProjectDetails projectId={id} />
           </Suspense>
         ) : (

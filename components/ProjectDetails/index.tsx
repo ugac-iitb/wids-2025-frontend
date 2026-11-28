@@ -141,9 +141,9 @@ const ProjectDetailsPage = ({ projectId }: ProjectDetailsPageProps) => {
     );
 
   return (
-    <div className="flex flex-col items-center gap-6 p-4 sm:p-6 w-full max-w-5xl mx-auto">
+    <div className="w-full flex flex-col items-start gap-6">
       {/* Top Left Back Button (Dynamic: Back to Wishlist or Back to Projects) */}
-      <div className="w-full flex justify-start">
+      <div className="flex justify-start">
         <Link
           href={fromWishlist ? "/wishlist" : "/projects"}
           className="group inline-flex items-center gap-2 px-4 py-2 rounded-full 

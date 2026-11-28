@@ -51,10 +51,10 @@ const ProjectDetailsCard = ({ project, onWishlistToggle }: ProjectDetailsCardPro
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, ease: "easeOut" }}
-      className="w-full max-w-6xl space-y-8 text-left"
+      className="w-full max-w-7xl space-y-8 text-left"
     >
       {/* ---------------------------------------------------- */}
-      {/* 1. HERO HEADER                                       */}
+      {/* 1. HERO HEADER (FULL WIDTH)                          */}
       {/* ---------------------------------------------------- */}
       <div className="rounded-3xl border border-pink-500/20 bg-gradient-to-br from-[#1a0c32]/90 via-[#120626]/90 to-[#0a0216]/95 p-6 sm:p-10 shadow-2xl relative overflow-hidden backdrop-blur-xl">
         {/* Ambient background glow */}
@@ -81,7 +81,7 @@ const ProjectDetailsCard = ({ project, onWishlistToggle }: ProjectDetailsCardPro
             )}
           </div>
 
-          {/* Main Title */}
+          {/* Main Title (Full Width) */}
           <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-pink-100 via-fuchsia-100 to-purple-200 leading-tight">
             {project.project_title}
           </h1>
@@ -103,11 +103,11 @@ const ProjectDetailsCard = ({ project, onWishlistToggle }: ProjectDetailsCardPro
       </div>
 
       {/* ---------------------------------------------------- */}
-      {/* 2. MAIN BENTO GRID (Main Details + Sidebar)         */}
+      {/* 2. TWO-COLUMN BALANCED SECTION                       */}
       {/* ---------------------------------------------------- */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* ==================================================== */}
-        {/* LEFT COLUMN: Image Showcase, Description, Prereqs     */}
+        {/* LEFT COLUMN: Image Showcase + Project Mentor Details */}
         {/* ==================================================== */}
         <div className="lg:col-span-7 space-y-6">
           {/* Project Visual Showcase */}
@@ -139,46 +139,40 @@ const ProjectDetailsCard = ({ project, onWishlistToggle }: ProjectDetailsCardPro
             )}
           </div>
 
-          {/* Project Description Card */}
-          <div className="rounded-3xl border border-pink-500/20 bg-gradient-to-br from-[#160a2c]/80 via-[#100422]/80 to-[#0a0216]/90 p-6 sm:p-8 shadow-xl space-y-4">
-            <div className="flex items-center gap-2.5 pb-3 border-b border-pink-500/15">
-              <BookOpen size={20} className="text-pink-400" />
-              <h2 className="text-lg sm:text-xl font-bold text-white tracking-wide">
-                Project Overview &amp; Description
-              </h2>
-            </div>
-            <p className="text-zinc-200 text-sm sm:text-base leading-relaxed whitespace-pre-line font-normal">
-              {project.project_description || "No project description provided."}
-            </p>
-          </div>
-
-          {/* Prerequisites & Requirements Card */}
-          <div className="rounded-3xl border border-pink-500/20 bg-gradient-to-br from-[#160a2c]/80 via-[#100422]/80 to-[#0a0216]/90 p-6 sm:p-8 shadow-xl space-y-4">
-            <div className="flex items-center gap-2.5 pb-3 border-b border-pink-500/15">
-              <GraduationCap size={20} className="text-purple-400" />
-              <h2 className="text-lg sm:text-xl font-bold text-white tracking-wide">
-                Pre-Requisites &amp; Requirements
-              </h2>
+          {/* Project Mentor Details (Placed here where top of description was) */}
+          <div className="rounded-3xl border border-pink-500/20 bg-gradient-to-br from-[#160a2c]/80 via-[#100422]/80 to-[#0a0216]/90 p-6 sm:p-7 shadow-xl space-y-4">
+            <div className="flex items-center gap-2 pb-3 border-b border-pink-500/15">
+              <UserCheck size={18} className="text-pink-400" />
+              <h3 className="text-xs font-bold text-pink-300 uppercase tracking-wider">
+                Project Mentor Details
+              </h3>
             </div>
 
-            {project.pre_requisites && project.pre_requisites.trim() ? (
-              <div className="rounded-2xl border border-pink-500/15 bg-black/30 p-4 sm:p-5">
-                <p className="text-zinc-200 text-sm sm:text-base leading-relaxed whitespace-pre-line">
-                  {project.pre_requisites}
-                </p>
+            <div className="flex items-center gap-4">
+              <div className="w-13 h-13 rounded-2xl bg-gradient-to-br from-pink-500 to-purple-700 flex items-center justify-center font-extrabold text-white text-base shadow-md shrink-0 border border-pink-300/30">
+                {mentorInitials}
               </div>
-            ) : (
-              <div className="rounded-2xl border border-dashed border-pink-500/20 bg-purple-950/20 p-4 text-center">
-                <p className="text-sm text-pink-200 font-medium">
-                  No strict prerequisites specified. Open to enthusiastic mentees willing to learn.
-                </p>
+              <div className="flex-1 min-w-0">
+                <h4 className="text-base sm:text-lg font-bold text-pink-100 truncate">
+                  {project.mentor?.name || "Mentor to be announced"}
+                </h4>
+                {project.mentor?.email && (
+                  <a
+                    href={`mailto:${project.mentor.email}`}
+                    className="inline-flex items-center gap-1.5 text-xs text-pink-300 hover:text-white mt-1 transition truncate max-w-full"
+                    title={`Email ${project.mentor.email}`}
+                  >
+                    <Mail size={13} className="shrink-0" />
+                    <span className="truncate underline font-mono">{project.mentor.email}</span>
+                  </a>
+                )}
               </div>
-            )}
+            </div>
           </div>
         </div>
 
         {/* ==================================================== */}
-        {/* RIGHT COLUMN: Action CTA, Mentor Profile, Key Stats   */}
+        {/* RIGHT COLUMN: Wishlist CTA, Prerequisites, Key Specs */}
         {/* ==================================================== */}
         <div className="lg:col-span-5 space-y-6">
           {/* 1. Primary Action: Wishlist Card (Hero CTA) */}
@@ -213,35 +207,28 @@ const ProjectDetailsCard = ({ project, onWishlistToggle }: ProjectDetailsCardPro
             </button>
           </div>
 
-          {/* 2. Mentor Profile Card */}
-          <div className="rounded-3xl border border-pink-500/20 bg-gradient-to-br from-[#160a2c]/80 via-[#100422]/80 to-[#0a0216]/90 p-6 shadow-xl space-y-4">
+          {/* 2. Prerequisites & Requirements Card (Moved here where mentor details used to be) */}
+          <div className="rounded-3xl border border-pink-500/20 bg-gradient-to-br from-[#160a2c]/80 via-[#100422]/80 to-[#0a0216]/90 p-6 shadow-xl space-y-3.5">
             <div className="flex items-center gap-2 pb-3 border-b border-pink-500/15">
-              <UserCheck size={18} className="text-pink-400" />
-              <h3 className="text-xs font-bold text-pink-300 uppercase tracking-wider">
-                Project Mentor
+              <GraduationCap size={18} className="text-purple-400" />
+              <h3 className="text-xs font-bold text-purple-300 uppercase tracking-wider">
+                Pre-Requisites &amp; Requirements
               </h3>
             </div>
 
-            <div className="flex items-center gap-4">
-              <div className="w-13 h-13 rounded-2xl bg-gradient-to-br from-pink-500 to-purple-700 flex items-center justify-center font-extrabold text-white text-base shadow-md shrink-0 border border-pink-300/30">
-                {mentorInitials}
+            {project.pre_requisites && project.pre_requisites.trim() ? (
+              <div className="rounded-2xl border border-pink-500/15 bg-black/30 p-4">
+                <p className="text-zinc-200 text-sm leading-relaxed whitespace-pre-line">
+                  {project.pre_requisites}
+                </p>
               </div>
-              <div className="flex-1 min-w-0">
-                <h4 className="text-base sm:text-lg font-bold text-pink-100 truncate">
-                  {project.mentor?.name || "Mentor to be announced"}
-                </h4>
-                {project.mentor?.email && (
-                  <a
-                    href={`mailto:${project.mentor.email}`}
-                    className="inline-flex items-center gap-1.5 text-xs text-pink-300 hover:text-white mt-1 transition truncate max-w-full"
-                    title={`Email ${project.mentor.email}`}
-                  >
-                    <Mail size={13} className="shrink-0" />
-                    <span className="truncate underline font-mono">{project.mentor.email}</span>
-                  </a>
-                )}
+            ) : (
+              <div className="rounded-2xl border border-dashed border-pink-500/20 bg-purple-950/20 p-4 text-center">
+                <p className="text-xs sm:text-sm text-pink-200 font-medium">
+                  No strict prerequisites specified. Open to enthusiastic mentees willing to learn.
+                </p>
               </div>
-            </div>
+            )}
           </div>
 
           {/* 3. Bento Key Specifications Grid */}
@@ -300,6 +287,22 @@ const ProjectDetailsCard = ({ project, onWishlistToggle }: ProjectDetailsCardPro
             </div>
           </div>
         </div>
+      </div>
+
+      {/* ---------------------------------------------------- */}
+      {/* 3. FULL-WIDTH PROJECT OVERVIEW & DESCRIPTION        */}
+      {/* (Right below common horizontal line of both columns) */}
+      {/* ---------------------------------------------------- */}
+      <div className="w-full rounded-3xl border border-pink-500/20 bg-gradient-to-br from-[#160a2c]/85 via-[#100422]/85 to-[#0a0216]/95 p-6 sm:p-10 shadow-2xl space-y-4">
+        <div className="flex items-center gap-3 pb-4 border-b border-pink-500/15">
+          <BookOpen size={22} className="text-pink-400" />
+          <h2 className="text-xl sm:text-2xl font-bold text-white tracking-wide">
+            Project Overview &amp; Description
+          </h2>
+        </div>
+        <p className="text-zinc-200 text-sm sm:text-base lg:text-lg leading-relaxed whitespace-pre-line font-normal">
+          {project.project_description || "No project description provided."}
+        </p>
       </div>
     </motion.div>
   );
