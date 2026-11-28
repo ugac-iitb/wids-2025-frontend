@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Reorder, motion } from "framer-motion";
 import SubmissionCard from "./submissionCard";
 import { ProjectItem } from "@/types/projectitem";
-import { API_URL } from "@/lib/constants";
+import { API_URL, MENTEE_REGISTRATION_OPEN } from "@/lib/constants";
 import { apiErrorMessage } from "@/lib/apiError";
 
 const API = `${API_URL}`;
@@ -65,6 +65,10 @@ const SubmissionList = () => {
 
   const handleSubmit = useCallback(async () => {
     if (submitted || submitting) return;
+    if (!MENTEE_REGISTRATION_OPEN) {
+      alert("Mentee registrations are currently closed.");
+      return;
+    }
     if (projects.length === 0) {
       alert("Your basket is empty. Add projects before applying.");
       return;

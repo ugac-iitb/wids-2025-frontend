@@ -3,7 +3,7 @@ import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import WishlistCard from "./wishListCard";
 import { ProjectItem } from "@/types/projectitem";
-import { API_URL, clientID, redirectURI } from "@/lib/constants";
+import { API_URL, clientID, redirectURI, MENTEE_REGISTRATION_OPEN } from "@/lib/constants";
 import { useRouter } from "next/navigation";
 import { apiErrorMessage } from "@/lib/apiError";
 
@@ -62,6 +62,10 @@ const Wishlist = () => {
   }, []);
 
   const handleContinue = () => {
+    if (!MENTEE_REGISTRATION_OPEN) {
+      alert("Mentee registrations / preference submission are not currently open.");
+      return;
+    }
     if (projects.length === 0) {
       alert("Your basket is empty. Add projects before applying.");
       return;

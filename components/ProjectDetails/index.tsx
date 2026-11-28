@@ -5,7 +5,7 @@ import ProjectDetailsCard from "./ProjectDetailsCard";
 import { ProjectItem } from "@/types/projectitem";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { API_URL } from "@/lib/constants";
+import { API_URL, MENTEE_REGISTRATION_OPEN } from "@/lib/constants";
 import { getCatalogProject } from "@/lib/catalog";
 import { apiErrorMessage } from "@/lib/apiError";
 
@@ -59,7 +59,7 @@ const ProjectDetailsPage = ({ projectId }: ProjectDetailsPageProps) => {
           project_image_drive_link: record.project_image_drive_link,
           mentor: { id: 0, name: record.mentor_name, email: record.mentor_ldap_mail, roll_no: null, is_mentor: true },
           is_wishlisted: false,
-        } as ProjectItem;
+        } as unknown as ProjectItem;
         setProject(details);
 
         const token = localStorage.getItem("access_token");
@@ -82,6 +82,10 @@ const ProjectDetailsPage = ({ projectId }: ProjectDetailsPageProps) => {
 
   const handleWishlistToggle = async () => {
     if (!project) return;
+    if (!MENTEE_REGISTRATION_OPEN) {
+      alert("Mentee registrations / basket selection are not currently open.");
+      return;
+    }
     const token = localStorage.getItem("access_token");
     if (!token) {
       alert("Please log in with IITB SSO to add a project to your basket.");

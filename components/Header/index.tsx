@@ -7,8 +7,9 @@ import { useEffect, useState } from "react";
 import menuData from "./menuData";
 import { checkIsMentor } from "@/lib/api";
 import { authEvents } from "@/app/utils/authEvent";
-import { API_URL, MENTOR_REGISTRATION_OPEN } from "@/lib/constants";
+import { API_URL, MENTOR_REGISTRATION_OPEN, MENTEE_REGISTRATION_OPEN, PHASE } from "@/lib/constants";
 import { clientID, redirectURI } from "@/lib/constants";
+import { isApprovedMentor } from "@/lib/mentors";
 
 /* ✅ Centralized Auth Hook */
 const useAuth = () => {
@@ -95,6 +96,10 @@ const Header = () => {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  const isMenteePhase = PHASE === "mentee_registeration" || PHASE === "mentee_registration";
+  const isUserApprovedMentor = isApprovedMentor(user);
+  const showMentorPortal = isMenteePhase ? isUserApprovedMentor : true;
+
   useEffect(() => {
     const updateMentorMenu = () => {
       const storedUser = localStorage.getItem("user");
@@ -114,16 +119,23 @@ const Header = () => {
         setIsMentor(false);
       }
 
-      // Now update the menu based on isMentorFlag
-      if (isMentorFlag) {
-        setMenuItems(menuData);
-      } else {
-        setMenuItems(menuData.filter(item => item.path !== "/mentor"));
+      let filtered = menuData;
+
+      // In mentee registration phase, only approved mentors can see the mentor portal in menu
+      if (!showMentorPortal) {
+        filtered = filtered.filter((item) => item.path !== "/mentor");
       }
+
+      // If mentee registration is not open, hide "My Projects"
+      if (!MENTEE_REGISTRATION_OPEN) {
+        filtered = filtered.filter((item) => item.path !== "/wishlist");
+      }
+
+      setMenuItems(filtered);
     };
 
     updateMentorMenu();
-  }, [user]);  // Runs again on logout
+  }, [user, showMentorPortal]);  // Runs again on user change / logout
 
 
 
@@ -175,25 +187,27 @@ const Header = () => {
 
         {/* Right side: Login or Avatar + Hamburger */}
         <div className="flex items-center gap-3 sm:gap-4 relative">
-          {/* Distinct Standout Mentor Button - Aurora Themed */}
-          <Link
-            href="/mentor"
-            className={`relative inline-flex items-center justify-center px-3.5 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-semibold rounded-full transition-all duration-300 shadow-sm group ${
-              path === "/mentor"
-                ? "bg-gradient-to-r from-pink-500 via-fuchsia-500 to-purple-600 text-white shadow-[0_0_25px_rgba(236,72,153,0.6)] border border-pink-300"
-                : "bg-gradient-to-r from-pink-950/70 via-fuchsia-950/60 to-purple-950/70 text-pink-200 border border-pink-500/40 hover:border-pink-300 hover:text-white hover:shadow-[0_0_25px_rgba(236,72,153,0.45)] hover:scale-105 active:scale-95"
-            }`}
-          >
-            <span className="flex items-center gap-1.5">
-              {MENTOR_REGISTRATION_OPEN && (
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-pink-500"></span>
-                </span>
-              )}
-              <span>Mentor Portal</span>
-            </span>
-          </Link>
+          {/* Distinct Standout Mentor Button - Aurora Themed (Restricted to approved mentors in mentee phase) */}
+          {showMentorPortal && (
+            <Link
+              href="/mentor"
+              className={`relative inline-flex items-center justify-center px-3.5 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-semibold rounded-full transition-all duration-300 shadow-sm group ${
+                path === "/mentor"
+                  ? "bg-gradient-to-r from-pink-500 via-fuchsia-500 to-purple-600 text-white shadow-[0_0_25px_rgba(236,72,153,0.6)] border border-pink-300"
+                  : "bg-gradient-to-r from-pink-950/70 via-fuchsia-950/60 to-purple-950/70 text-pink-200 border border-pink-500/40 hover:border-pink-300 hover:text-white hover:shadow-[0_0_25px_rgba(236,72,153,0.45)] hover:scale-105 active:scale-95"
+              }`}
+            >
+              <span className="flex items-center gap-1.5">
+                {MENTOR_REGISTRATION_OPEN && (
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-pink-500"></span>
+                  </span>
+                )}
+                <span>Mentor Portal</span>
+              </span>
+            </Link>
+          )}
 
           {/* Auth Section */}
           {user ? (

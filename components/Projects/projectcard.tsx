@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ProjectItem } from "@/types/projectitem";
 import { useEffect, useState } from "react";
 import { Heart, HeartOff } from "lucide-react";
-import { API_URL } from "@/lib/constants";
+import { API_URL, MENTEE_REGISTRATION_OPEN } from "@/lib/constants";
 import { apiErrorMessage } from "@/lib/apiError";
 
 const API = `${API_URL}`;
@@ -29,6 +29,10 @@ const ProjectCard = ({ project }: { project: ProjectItem }) => {
 
   const handleWishlistToggle = async () => {
     if (loading) return;
+    if (!MENTEE_REGISTRATION_OPEN) {
+      alert("Mentee registrations / basket selection are not currently open.");
+      return;
+    }
     setLoading(true);
 
     const token = localStorage.getItem("access_token");

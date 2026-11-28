@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import WhatIsWIDS from "../WhatisWiDS";
 import { useRef } from "react";
-import { MENTOR_REGISTRATION_OPEN } from "@/lib/constants";
+import { MENTOR_REGISTRATION_OPEN, MENTEE_REGISTRATION_OPEN } from "@/lib/constants";
 
 const Hero = () => {
   const router = useRouter();
@@ -106,6 +106,24 @@ const Hero = () => {
                   (Mentor Registration Deadline: 27th November, 11:59 PM)
                 </p>
               </>
+            ) : MENTEE_REGISTRATION_OPEN ? (
+              <div className="text-center py-5 px-6 sm:px-8 rounded-3xl bg-black/40 border border-purple-500/30 backdrop-blur-md shadow-2xl space-y-4">
+                <p className="text-xl sm:text-2xl md:text-3xl text-white font-bold drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
+                  Mentee registrations are now open!
+                </p>
+                <p className="text-sm sm:text-base text-pink-200/90 font-medium tracking-wide">
+                  Explore available projects, add your top preferences to your basket, and submit your application.
+                </p>
+                <div className="pt-2">
+                  <button
+                    onClick={() => router.push("/projects")}
+                    className="px-8 py-3.5 rounded-full font-bold text-white text-base sm:text-lg bg-gradient-to-r from-[#e16993] via-[#c2185b] to-[#7b1fa2] hover:from-[#f06292] hover:to-[#8e24aa] shadow-[0_0_25px_rgba(225,105,147,0.5)] border border-[#ffa6c9]/60 transition-transform duration-200 hover:scale-[1.03] active:scale-95 inline-flex items-center gap-2 cursor-pointer"
+                  >
+                    <span>Explore Projects</span>
+                    <span>→</span>
+                  </button>
+                </div>
+              </div>
             ) : (
               <div className="text-center py-4 px-6 sm:px-8 rounded-3xl bg-black/40 border border-purple-500/30 backdrop-blur-md shadow-2xl space-y-2">
                 <p className="text-lg sm:text-xl md:text-2xl text-white font-bold drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
