@@ -148,11 +148,8 @@ const ProjectDetailsCard = ({
         <div className="lg:col-span-5 space-y-6">
           {/* 1. Primary Action: Wishlist Card (Hero CTA) */}
           <div className="rounded-3xl border border-pink-500/30 bg-gradient-to-br from-[#200e38]/90 via-[#16082c]/90 to-[#0d031c]/95 p-6 shadow-2xl space-y-4">
-            <div className="space-y-1 text-center sm:text-left">
+            <div className="text-center sm:text-left">
               <h3 className="text-lg font-bold text-white">Interested in this project?</h3>
-              <p className="text-xs text-zinc-300 leading-relaxed">
-                Add this project to your Wishlist to order your preferences and submit your Statement of Purpose (SOP).
-              </p>
             </div>
 
             <button
