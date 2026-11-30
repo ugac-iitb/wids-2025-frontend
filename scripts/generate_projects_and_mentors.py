@@ -2,6 +2,7 @@ import csv
 import json
 import os
 import re
+import sys
 
 def extract_number_of_mentees(raw_val):
     if not raw_val:
@@ -14,8 +15,8 @@ def extract_number_of_mentees(raw_val):
         return int(digits[1])
     return int(digits[0])
 
-def convert_csv_to_json(csv_path, projects_output_path, mentors_output_path):
-    print(f"Reading CSV from: {csv_path}")
+def convert_csv_to_json(csv_path, projects_output_path, mentors_output_path, sync_backend=True):
+    print(f"Reading Website responses CSV from: {csv_path}")
     if not os.path.exists(csv_path):
         raise FileNotFoundError(f"CSV not found at {csv_path}")
 
@@ -23,7 +24,7 @@ def convert_csv_to_json(csv_path, projects_output_path, mentors_output_path):
         reader = csv.DictReader(f)
         rows = list(reader)
 
-    print(f"Total rows in CSV: {len(rows)}")
+    print(f"Total rows in Website CSV: {len(rows)}")
 
     projects = []
     mentors_map = {}
@@ -36,11 +37,15 @@ def convert_csv_to_json(csv_path, projects_output_path, mentors_output_path):
         
         primary_name = (r.get("name") or "").strip()
         primary_ldap = (r.get("ldap_email") or "").strip()
+        if primary_ldap and "@" not in primary_ldap:
+            primary_ldap = f"{primary_ldap}@iitb.ac.in"
         primary_roll = (r.get("roll_no") or "").strip()
         
         has_comentor = (r.get("co_mentor") or "").strip().lower() in ("yes", "y", "true", "t", "1")
         comentor_name = (r.get("comentor_name") or "").strip()
         comentor_ldap = (r.get("comentor_ldap_email") or "").strip()
+        if comentor_ldap and "@" not in comentor_ldap:
+            comentor_ldap = f"{comentor_ldap}@iitb.ac.in"
         comentor_roll = (r.get("comentor_roll_no") or "").strip()
         
         if comentor_name and (has_comentor or comentor_name.lower() != primary_name.lower()):
@@ -64,6 +69,9 @@ def convert_csv_to_json(csv_path, projects_output_path, mentors_output_path):
             project_category = "Guided Project"
 
         duration_weeks = (r.get("duration_weeks") or "").strip()
+        if duration_weeks and "week" not in duration_weeks.lower():
+            duration_weeks = f"{duration_weeks} weeks"
+
         num_mentees = extract_number_of_mentees(r.get("num_mentees"))
         project_description = (r.get("project_description") or "").strip()
         prerequisites = (r.get("prerequisites") or "").strip()
@@ -121,21 +129,61 @@ def convert_csv_to_json(csv_path, projects_output_path, mentors_output_path):
         }
         mentors_map[str(project_id)] = mentor_entry
 
-    os.makedirs(os.path.dirname(projects_output_path), exist_ok=True)
+    # Write Frontend outputs
+    p_dir = os.path.dirname(projects_output_path)
+    if p_dir:
+        os.makedirs(p_dir, exist_ok=True)
     with open(projects_output_path, "w", encoding="utf-8") as f:
         json.dump(projects, f, indent=2, ensure_ascii=False)
 
-    os.makedirs(os.path.dirname(mentors_output_path), exist_ok=True)
+    m_dir = os.path.dirname(mentors_output_path)
+    if m_dir:
+        os.makedirs(m_dir, exist_ok=True)
     with open(mentors_output_path, "w", encoding="utf-8") as f:
         json.dump(mentors_map, f, indent=2, ensure_ascii=False)
+
+    print(f"Generated {len(projects)} projects in {projects_output_path}")
+    print(f"Generated {len(mentors_map)} mentor entries in {mentors_output_path}")
+
+    # Optionally sync to backend data directory
+    if sync_backend:
+        backend_dir = os.path.abspath(
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Backend", "wids-2025-backend", "data")
+        )
+        if os.path.exists(backend_dir):
+            backend_projects = os.path.join(backend_dir, "projects.json")
+            backend_mentors = os.path.join(backend_dir, "mentors.json")
+            with open(backend_projects, "w", encoding="utf-8") as f:
+                json.dump(projects, f, indent=2, ensure_ascii=False)
+            with open(backend_mentors, "w", encoding="utf-8") as f:
+                json.dump(mentors_map, f, indent=2, ensure_ascii=False)
+            print(f"Synced {len(projects)} projects to Backend: {backend_projects}")
 
     return projects, mentors_map
 
 if __name__ == "__main__":
     base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    csv_file = os.path.join(base_dir, "public", "data", "wids_mentor_regs_final.csv")
+    
+    # Check CLI argument or fallback to website responses CSV
+    if len(sys.argv) > 1 and os.path.exists(sys.argv[1]):
+        csv_file = sys.argv[1]
+    else:
+        candidates = [
+            os.path.join(base_dir, "public", "data", "WiDS_6.0_Mentor_Registration_Website_Responses.csv"),
+            os.path.join(base_dir, "public", "data", "WiDS 6.0_Mentor_Registration_Website_Responses.csv"),
+            os.path.join(base_dir, "public", "data", "wids_mentor_regs_final.csv"),
+        ]
+        csv_file = None
+        for c in candidates:
+            if os.path.exists(c):
+                csv_file = c
+                break
+        if not csv_file:
+            print("Error: Could not find WiDS_6.0_Mentor_Registration_Website_Responses.csv in public/data/")
+            sys.exit(1)
+
     projects_json = os.path.join(base_dir, "public", "data", "projects.json")
     mentors_json = os.path.join(base_dir, "public", "data", "mentors.json")
 
-    convert_csv_to_json(csv_file, projects_json, mentors_json)
-    print("Done generating projects.json and mentors.json in Frontend.")
+    convert_csv_to_json(csv_file, projects_json, mentors_json, sync_backend=True)
+    print("Done generating projects.json and mentors.json from Website Responses.")
