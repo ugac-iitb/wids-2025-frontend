@@ -26,7 +26,7 @@ const UserDetails = ({ user }: { user: User }) => {
       {/* Profile Image */}
       <div className="relative w-24 h-24 rounded-full overflow-hidden border-2 border-pink-400 shadow-[0_0_20px_rgba(236,72,153,0.4)]">
         <Image
-          src="/wids-2025/images/user/avatar.png" // fallback avatar, or user.avatar if available
+          src="/WiDS/images/user/avatar.png" // fallback avatar, or user.avatar if available
           alt="User avatar"
           fill
           sizes="96px"

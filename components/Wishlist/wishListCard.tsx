@@ -3,10 +3,11 @@ import { motion } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
 import { ProjectItem } from "@/types/projectitem";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Heart, HeartOff } from "lucide-react";
 import { API_URL } from "@/lib/constants";
 import { apiErrorMessage } from "@/lib/apiError";
+import { getProjectImageUrl } from "@/lib/image";
 
 const API = `${API_URL}`;
 
@@ -29,8 +30,11 @@ const ProjectCard = ({ project, onRemove, applicationRank }: ProjectCardProps) =
 
   const [isWishlisted, setIsWishlisted] = useState<boolean>(is_wishlisted ?? false);
   const [loading, setLoading] = useState(false);
+  const [safeSrc, setSafeSrc] = useState<string>(() => getProjectImageUrl(project));
 
-  const safeSrc = `/wids-2025/images/projects/project_image_${project.id}.jpg`;
+  useEffect(() => {
+    setSafeSrc(getProjectImageUrl(project));
+  }, [project.project_image_drive_link, project.project_image, project.id]);
 
   const tags = [project_type, difficulty, project_domain_1, project_domain_2].filter(
     (t) => t && t.trim().length > 0
@@ -114,6 +118,8 @@ const ProjectCard = ({ project, onRemove, applicationRank }: ProjectCardProps) =
                 src={safeSrc}
                 alt={project_title}
                 fill
+                unoptimized
+                onError={() => setSafeSrc("/WiDS/images/placeholder.png")}
                 className="object-cover transition-transform duration-500 group-hover:scale-105"
               />
             </div>
@@ -126,7 +132,7 @@ const ProjectCard = ({ project, onRemove, applicationRank }: ProjectCardProps) =
             <Link href={`/projects/${String(id)}`}>{project_title}</Link>
           </h3>
 
-          {applicationRank && <p className="mx-auto w-fit rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-200">Included · Priority #{applicationRank}</p>}
+          {applicationRank && <p className="mx-auto w-fit rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-200">Included · Preference #{applicationRank}</p>}
 
           {tags.length > 0 && (
             <div className="flex flex-wrap justify-center gap-2 mt-2">

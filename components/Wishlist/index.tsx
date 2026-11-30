@@ -1,14 +1,25 @@
 "use client";
-import React, { useEffect, useState } from "react";
-import { motion } from "framer-motion";
-import WishlistCard from "./wishListCard";
+
+import React, { useEffect, useState, useRef, useCallback } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { ProjectItem } from "@/types/projectitem";
 import { API_URL, clientID, redirectURI, MENTEE_REGISTRATION_OPEN } from "@/lib/constants";
-import { useRouter } from "next/navigation";
 import { apiErrorMessage } from "@/lib/apiError";
+import WishlistProjectCard from "./WishlistProjectCard";
+import PrioritySlotRow from "./PrioritySlotRow";
+import {
+  Send,
+  CheckCircle2,
+  Layers,
+  Bookmark,
+  FileText,
+  GripVertical,
+} from "lucide-react";
 
 const API = `${API_URL}`;
-const authUrl = `https://gymkhana.iitb.ac.in/profiles/oauth/authorize/?client_id=${clientID}&response_type=code&scope=basic%20profile%20ldap%20program&redirect_uri=${encodeURIComponent(redirectURI)}&state=some_state`;
+const authUrl = `https://gymkhana.iitb.ac.in/profiles/oauth/authorize/?client_id=${clientID}&response_type=code&scope=basic%20profile%20ldap%20program&redirect_uri=${encodeURIComponent(
+  redirectURI
+)}&state=some_state`;
 
 async function fetchJSON(url: string, opts: RequestInit = {}) {
   const token = localStorage.getItem("access_token") ?? "";
@@ -24,33 +35,92 @@ async function fetchJSON(url: string, opts: RequestInit = {}) {
 }
 
 const Wishlist = () => {
-  const [projects, setProjects] = useState<ProjectItem[]>([]);
+  const [wishlist, setWishlist] = useState<ProjectItem[]>([]);
+  // 5 Preference slots: array of 5 elements (ProjectItem | null)
+  const [preferenceSlots, setPreferenceSlots] = useState<(ProjectItem | null)[]>([
+    null,
+    null,
+    null,
+    null,
+    null,
+  ]);
+  // SOP storage keyed by projectId -> sopText
+  const [sops, setSops] = useState<Record<number, string>>({});
+
   const [submittedProjects, setSubmittedProjects] = useState<ProjectItem[]>([]);
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const router = useRouter();
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
 
+  // Drag states for rearranging wishlist
+  const [draggedWishlistIndex, setDraggedWishlistIndex] = useState<number | null>(null);
+  const [dragOverWishlistIndex, setDragOverWishlistIndex] = useState<number | null>(null);
+  const [isMobileDragging, setIsMobileDragging] = useState<boolean>(false);
+
+  // Mobile double-tap drag refs
+  const lastTapRef = useRef<{ index: number; time: number; x: number; y: number } | null>(null);
+  const isDoubleTapDraggingRef = useRef<boolean>(false);
+  const mobileDragIndexRef = useRef<number | null>(null);
+  const mobileTargetIndexRef = useRef<number | null>(null);
+  const touchStartCoordRef = useRef<{ x: number; y: number } | null>(null);
+
+  // Swap state: stores the projectId of the card currently selected for swap
+  const [swappingProjectId, setSwappingProjectId] = useState<number | null>(null);
+
+  // Debounced timers for backend saves
+  const sopSaveTimeouts = useRef<Record<number, NodeJS.Timeout>>({});
+  const orderSaveTimeout = useRef<NodeJS.Timeout | null>(null);
+
+  // 1. Initial Load: Fetch from backend and restore preference order and draft SOPs
   useEffect(() => {
     (async () => {
       try {
         const token = localStorage.getItem("access_token");
-        if (!token) throw new Error("Please log in to view your projects.");
+        if (!token) throw new Error("Please log in to view your Wishlist.");
         const me = await fetchJSON(`${API}/api/me`);
         if (!me?.authenticated) throw new Error("Session expired. Please log in again.");
         setIsLoggedIn(true);
 
+        // Check if preferences already submitted
         const prefData = await fetchJSON(`${API}/api/project/preferences`);
         if (prefData?.submitted) {
-          const saved = Array.isArray(prefData.tiles) ? prefData.tiles : [];
+          const saved: ProjectItem[] = Array.isArray(prefData.tiles) ? prefData.tiles : [];
           setSubmittedProjects(saved.sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999)));
           setSubmitted(true);
           return;
         }
 
+        // Fetch user's wishlist (backend orders by wishlists__created_at, preserving preference order)
         const wishlistData = await fetchJSON(`${API}/api/project/wishlist`);
-        setProjects(Array.isArray(wishlistData?.tiles) ? wishlistData.tiles : []);
+        const tiles: ProjectItem[] = Array.isArray(wishlistData?.tiles) ? wishlistData.tiles : [];
+
+        // Extract draft SOPs from backend, merging with any local fallback
+        const initialSops: Record<number, string> = {};
+        try {
+          const localSops = JSON.parse(localStorage.getItem("wids_draft_sops") || "{}");
+          Object.assign(initialSops, localSops);
+        } catch {}
+
+        tiles.forEach((p) => {
+          if (p.sop) {
+            initialSops[p.id] = p.sop;
+          }
+        });
+        setSops(initialSops);
+
+        setWishlist(tiles);
+
+        // Initialize 5 preference slots with the first 5 wishlist items
+        const initialSlots: (ProjectItem | null)[] = [null, null, null, null, null];
+        for (let i = 0; i < 5; i++) {
+          if (tiles[i]) {
+            initialSlots[i] = tiles[i];
+          }
+        }
+        setPreferenceSlots(initialSlots);
       } catch (err: any) {
         console.error("Wishlist load error:", err);
         setError(err?.message || "Failed to load your wishlist.");
@@ -61,58 +131,512 @@ const Wishlist = () => {
     })();
   }, []);
 
-  const handleContinue = () => {
+  // Save SOP to backend draft and localStorage
+  const saveSopToBackend = useCallback((projectId: number, sopText: string) => {
+    try {
+      const stored = JSON.parse(localStorage.getItem("wids_draft_sops") || "{}");
+      stored[projectId] = sopText;
+      localStorage.setItem("wids_draft_sops", JSON.stringify(stored));
+    } catch {}
+
+    if (sopSaveTimeouts.current[projectId]) {
+      clearTimeout(sopSaveTimeouts.current[projectId]);
+    }
+    sopSaveTimeouts.current[projectId] = setTimeout(async () => {
+      try {
+        await fetchJSON(`${API}/api/project/${projectId}/wishlist/sop`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sop: sopText }),
+        });
+      } catch (e) {
+        console.warn("Auto-save draft SOP failed:", e);
+      }
+    }, 600);
+  }, []);
+
+  // Save preference order to backend and localStorage
+  const saveOrderToBackend = useCallback((projectIds: number[]) => {
+    try {
+      localStorage.setItem("wids_wishlist_order", JSON.stringify(projectIds));
+    } catch {}
+
+    if (orderSaveTimeout.current) {
+      clearTimeout(orderSaveTimeout.current);
+    }
+    orderSaveTimeout.current = setTimeout(async () => {
+      try {
+        await fetchJSON(`${API}/api/project/wishlist/reorder`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ project_ids: projectIds }),
+        });
+      } catch (e) {
+        console.warn("Auto-save preference order failed:", e);
+      }
+    }, 400);
+  }, []);
+
+  const handleSopChange = (projectId: number, text: string) => {
+    setSops((prev) => ({
+      ...prev,
+      [projectId]: text,
+    }));
+    saveSopToBackend(projectId, text);
+  };
+
+  // Helper: check which preference rank a project is currently in (1 to 5, or null)
+  const getPreferenceRank = (projectId: number): number | null => {
+    const idx = preferenceSlots.findIndex((p) => p?.id === projectId);
+    return idx >= 0 ? idx + 1 : null;
+  };
+
+  // Swap handler: click to select source, click second card to swap preferences
+  const handleSwapClick = (projectId: number) => {
+    if (swappingProjectId === null) {
+      setSwappingProjectId(projectId);
+    } else if (swappingProjectId === projectId) {
+      setSwappingProjectId(null);
+    } else {
+      executeSwap(swappingProjectId, projectId);
+      setSwappingProjectId(null);
+    }
+  };
+
+  // Interchanging order of projects in wishlist view reorders the projects and reflects in SOP view
+  const executeSwap = (idA: number, idB: number) => {
+    setWishlist((prev) => {
+      const idxA = prev.findIndex((p) => p.id === idA);
+      const idxB = prev.findIndex((p) => p.id === idB);
+      if (idxA === -1 || idxB === -1) return prev;
+
+      const copy = [...prev];
+      const temp = copy[idxA];
+      copy[idxA] = copy[idxB];
+      copy[idxB] = temp;
+
+      // Synchronize preference slots with top 5
+      setPreferenceSlots(() => {
+        const nextSlots: (ProjectItem | null)[] = [null, null, null, null, null];
+        for (let i = 0; i < 5; i++) {
+          nextSlots[i] = copy[i] || null;
+        }
+        return nextSlots;
+      });
+
+      // Persist new order
+      saveOrderToBackend(copy.map((p) => p.id));
+
+      return copy;
+    });
+  };
+
+  // Reorder wishlist positions and synchronize with preference slots & backend
+  const reorderWishlist = (fromIndex: number, toIndex: number) => {
+    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return;
+    setWishlist((prev) => {
+      if (fromIndex >= prev.length || toIndex >= prev.length) return prev;
+      const copy = [...prev];
+      const [moved] = copy.splice(fromIndex, 1);
+      copy.splice(toIndex, 0, moved);
+
+      // Reorder in Wishlist View immediately reflects in SOP view (top 5)
+      setPreferenceSlots(() => {
+        const nextSlots: (ProjectItem | null)[] = [null, null, null, null, null];
+        for (let i = 0; i < 5; i++) {
+          nextSlots[i] = copy[i] || null;
+        }
+        return nextSlots;
+      });
+
+      // Persist new order
+      saveOrderToBackend(copy.map((p) => p.id));
+
+      return copy;
+    });
+  };
+
+  // Wishlist rearranging (drag within Wishlist View - Desktop)
+  const handleWishlistDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedWishlistIndex(index);
+    setDragOverWishlistIndex(null);
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", String(index));
+  };
+
+  const handleWishlistDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    if (dragOverWishlistIndex !== index) {
+      setDragOverWishlistIndex(index);
+    }
+  };
+
+  const handleWishlistDrop = (e: React.DragEvent, dropIndex: number) => {
+    e.preventDefault();
+    if (draggedWishlistIndex !== null && draggedWishlistIndex !== dropIndex) {
+      reorderWishlist(draggedWishlistIndex, dropIndex);
+    }
+    setDraggedWishlistIndex(null);
+    setDragOverWishlistIndex(null);
+  };
+
+  const handleWishlistDragEnd = () => {
+    setDraggedWishlistIndex(null);
+    setDragOverWishlistIndex(null);
+  };
+
+  // Mobile Touch Double-Tap & Drag Handlers
+  const handleWishlistTouchStart = (e: React.TouchEvent, index: number) => {
+    // If the touch originated from an interactive element (button, link, input), skip drag
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("button, a, input, textarea")) {
+      return;
+    }
+
+    const touch = e.touches[0];
+    const now = Date.now();
+    const prev = lastTapRef.current;
+
+    // Check if second tap occurred on the same card within 380ms and small movement distance
+    const isDoubleTap =
+      prev &&
+      prev.index === index &&
+      now - prev.time < 380 &&
+      Math.hypot(touch.clientX - prev.x, touch.clientY - prev.y) < 35;
+
+    if (isDoubleTap) {
+      // Second tap detected: activate drag preparation
+      isDoubleTapDraggingRef.current = true;
+      mobileDragIndexRef.current = index;
+      mobileTargetIndexRef.current = index;
+      touchStartCoordRef.current = { x: touch.clientX, y: touch.clientY };
+      lastTapRef.current = null;
+      if (typeof navigator !== "undefined" && navigator.vibrate) {
+        navigator.vibrate(40);
+      }
+    } else {
+      // First tap: record timestamp & coordinates
+      isDoubleTapDraggingRef.current = false;
+      lastTapRef.current = { index, time: now, x: touch.clientX, y: touch.clientY };
+    }
+  };
+
+  const handleWishlistTouchMove = (e: React.TouchEvent) => {
+    if (!isDoubleTapDraggingRef.current) return;
+
+    const touch = e.touches[0];
+    const start = touchStartCoordRef.current;
+    if (!start) return;
+
+    const dist = Math.hypot(touch.clientX - start.x, touch.clientY - start.y);
+    // After moving finger slightly (> 6px) on the second tap, lock into dragging mode
+    if (dist > 6) {
+      if (e.cancelable) {
+        e.preventDefault(); // Stop standard page scroll only while actively dragging
+      }
+
+      if (draggedWishlistIndex === null && mobileDragIndexRef.current !== null) {
+        setDraggedWishlistIndex(mobileDragIndexRef.current);
+        setIsMobileDragging(true);
+      }
+
+      // Check which card is under the current touch point
+      const elem = document.elementFromPoint(touch.clientX, touch.clientY);
+      if (elem) {
+        const cardElem = elem.closest("[data-wishlist-index]");
+        if (cardElem) {
+          const targetIdx = Number(cardElem.getAttribute("data-wishlist-index"));
+          if (!isNaN(targetIdx) && targetIdx !== mobileTargetIndexRef.current) {
+            mobileTargetIndexRef.current = targetIdx;
+            setDragOverWishlistIndex(targetIdx);
+          }
+        }
+      }
+    }
+  };
+
+  const handleWishlistTouchEnd = () => {
+    if (isDoubleTapDraggingRef.current && mobileDragIndexRef.current !== null) {
+      const fromIdx = mobileDragIndexRef.current;
+      const toIdx = mobileTargetIndexRef.current;
+      if (toIdx !== null && toIdx !== fromIdx) {
+        reorderWishlist(fromIdx, toIdx);
+        if (typeof navigator !== "undefined" && navigator.vibrate) {
+          navigator.vibrate([20, 40, 20]);
+        }
+      }
+    }
+
+    // Reset touch drag tracking
+    isDoubleTapDraggingRef.current = false;
+    mobileDragIndexRef.current = null;
+    mobileTargetIndexRef.current = null;
+    touchStartCoordRef.current = null;
+    setDraggedWishlistIndex(null);
+    setDragOverWishlistIndex(null);
+    setIsMobileDragging(false);
+  };
+
+  // Clear preference slot: removes project from preference slot while keeping it in wishlist
+  const clearPreferenceSlot = (slotIdx: number) => {
+    setPreferenceSlots((prevSlots) => {
+      const nextSlots = [...prevSlots];
+      const removedProject = nextSlots[slotIdx];
+      nextSlots[slotIdx] = null;
+
+      if (removedProject) {
+        setWishlist((prevWishlist) => {
+          const idx = prevWishlist.findIndex((p) => p.id === removedProject.id);
+          if (idx !== -1 && prevWishlist.length > 5) {
+            // Move project after the top 5 preferences so lower project moves up
+            const copy = [...prevWishlist];
+            const [item] = copy.splice(idx, 1);
+            copy.splice(5, 0, item);
+            if (copy[slotIdx]) {
+              nextSlots[slotIdx] = copy[slotIdx];
+            }
+            saveOrderToBackend(copy.map((p) => p.id));
+            return copy;
+          }
+          return prevWishlist;
+        });
+      }
+
+      return nextSlots;
+    });
+  };
+
+  // Assign project from wishlist dropdown into a specific slot
+  const assignProjectToSlot = (project: ProjectItem, slotNumber: number) => {
+    const targetIdx = slotNumber - 1;
+    if (targetIdx < 0 || targetIdx > 4) return;
+
+    setWishlist((prevWishlist) => {
+      const currIdx = prevWishlist.findIndex((p) => p.id === project.id);
+      const copy = [...prevWishlist];
+      if (currIdx !== -1) {
+        const [item] = copy.splice(currIdx, 1);
+        copy.splice(targetIdx, 0, item);
+      }
+      setPreferenceSlots(() => {
+        const nextSlots: (ProjectItem | null)[] = [null, null, null, null, null];
+        for (let i = 0; i < 5; i++) {
+          nextSlots[i] = copy[i] || null;
+        }
+        return nextSlots;
+      });
+      saveOrderToBackend(copy.map((p) => p.id));
+      return copy;
+    });
+  };
+
+  // Remove project completely from Wishlist
+  const handleRemoveFromWishlist = async (projectId: number) => {
+    try {
+      await fetchJSON(`${API}/api/project/${projectId}/wishlist`, {
+        method: "DELETE",
+      });
+      // Remove from wishlist
+      setWishlist((prev) => {
+        const updated = prev.filter((p) => p.id !== projectId);
+        // Synchronize preference slots
+        setPreferenceSlots(() => {
+          const nextSlots: (ProjectItem | null)[] = [null, null, null, null, null];
+          for (let i = 0; i < 5; i++) {
+            nextSlots[i] = updated[i] || null;
+          }
+          return nextSlots;
+        });
+        saveOrderToBackend(updated.map((p) => p.id));
+        return updated;
+      });
+      if (swappingProjectId === projectId) {
+        setSwappingProjectId(null);
+      }
+    } catch (err: any) {
+      alert("Failed to remove project: " + err.message);
+    }
+  };
+
+  // Final Application Submission - Step 1: Pre-validation & opening confirmation modal
+  const handleInitiateSubmit = () => {
     if (!MENTEE_REGISTRATION_OPEN) {
       alert("Mentee registrations / preference submission are not currently open.");
       return;
     }
-    if (projects.length === 0) {
-      alert("Your basket is empty. Add projects before applying.");
+
+    if (wishlist.length === 0) {
+      alert("Your wishlist is empty. Add projects before submitting an application.");
       return;
     }
-    router.push("/submission");
+
+    const requiredCount = Math.min(5, wishlist.length);
+    const activeSlots = preferenceSlots.slice(0, requiredCount);
+
+    // Validate that all required preference slots are filled
+    for (let i = 0; i < requiredCount; i++) {
+      if (!activeSlots[i]) {
+        alert(
+          `Preference #${i + 1} is empty! Please assign a project to Preference #${i + 1} before submitting.`
+        );
+        return;
+      }
+    }
+
+    // Validate SOPs for each chosen project
+    for (let i = 0; i < requiredCount; i++) {
+      const p = activeSlots[i]!;
+      const sopText = (sops[p.id] || "").trim();
+      if (!sopText) {
+        alert(
+          `Please write an SOP for Preference #${i + 1} ("${p.project_title}") before submitting.`
+        );
+        return;
+      }
+    }
+
+    // Open custom confirmation modal (matching mentor portal UI)
+    setShowConfirmModal(true);
   };
 
-  if (loading) {
-    return <section className="flex min-h-screen items-center justify-center bg-[#090514] text-gray-300">Loading your projects…</section>;
-  }
+  // Final Application Submission - Step 2: Executing confirmed final submit
+  const handleConfirmSubmit = async () => {
+    setShowConfirmModal(false);
+    setSubmitting(true);
+    setError(null);
 
-  if (!isLoggedIn) {
+    const requiredCount = Math.min(5, wishlist.length);
+    const activeSlots = preferenceSlots.slice(0, requiredCount);
+
+    try {
+      const payload = {
+        preferences: activeSlots.map((p, idx) => ({
+          project_id: p!.id,
+          sop: (sops[p!.id] || "").trim(),
+          rank: idx + 1,
+        })),
+      };
+
+      const res = await fetchJSON(`${API}/api/project/preferences/submit`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (res?.ok) {
+        // Re-fetch preferences to show locked view
+        const prefData = await fetchJSON(`${API}/api/project/preferences`);
+        if (prefData?.submitted) {
+          const saved: ProjectItem[] = Array.isArray(prefData.tiles) ? prefData.tiles : [];
+          setSubmittedProjects(saved.sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999)));
+          setSubmitted(true);
+        }
+      }
+    } catch (err: any) {
+      console.error("Submission error:", err);
+      alert(err.message || "Failed to submit preferences. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Render: Loading
+  if (loading) {
     return (
-      <section className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-[#090514] via-[#140828] to-[#070210] px-6 pt-24 text-center text-white">
-        <div className="max-w-lg rounded-2xl border border-pink-500/30 bg-[#120726]/80 p-8 shadow-[0_0_40px_rgba(236,72,153,0.2)]">
-          <h2 className="mb-3 bg-gradient-to-r from-pink-300 via-fuchsia-300 to-purple-300 bg-clip-text text-3xl font-bold text-transparent">Log in to view My Projects</h2>
-          <p className="mb-8 text-gray-300">Log in with IITB SSO to manage your basket and submit an application.</p>
-          <a href={authUrl} className="rounded-full bg-gradient-to-r from-pink-500 to-purple-600 px-8 py-3 font-semibold text-white">Log in with IITB SSO</a>
+      <section className="flex min-h-screen items-center justify-center bg-[#090514] text-pink-300">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-10 h-10 border-4 border-pink-500/30 border-t-pink-500 rounded-full animate-spin"></div>
+          <p className="text-sm font-medium">Loading your wishlist &amp; preferences...</p>
         </div>
       </section>
     );
   }
 
-  if (error) return <section className="min-h-screen bg-[#090514] px-6 py-32 text-center text-red-300">{error}</section>;
+  // Render: Not logged in
+  if (!isLoggedIn) {
+    return (
+      <section className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-[#090514] via-[#140828] to-[#070210] px-6 pt-24 text-center text-white">
+        <div className="max-w-lg rounded-2xl border border-pink-500/30 bg-[#120726]/80 p-8 shadow-[0_0_40px_rgba(236,72,153,0.2)]">
+          <h2 className="mb-3 bg-gradient-to-r from-pink-300 via-fuchsia-300 to-purple-300 bg-clip-text text-3xl font-bold text-transparent">
+            Log in to view Wishlist
+          </h2>
+          <p className="mb-8 text-gray-300">
+            Log in with IITB SSO to manage your wishlisted projects and write your SOPs.
+          </p>
+          <a
+            href={authUrl}
+            className="rounded-full bg-gradient-to-r from-pink-500 to-purple-600 px-8 py-3 font-semibold text-white shadow-lg hover:brightness-110 transition"
+          >
+            Log in with IITB SSO
+          </a>
+        </div>
+      </section>
+    );
+  }
 
+  // Render: Submitted (Permanent Locked View)
   if (submitted) {
     return (
-      <section className="min-h-screen bg-[#090514] px-4 pb-16 pt-28 text-[#f1e8f8]">
+      <section className="min-h-screen bg-gradient-to-b from-[#090514] via-[#140828] to-[#070210] px-4 pb-20 pt-28 text-[#f1e8f8]">
         <div className="mx-auto max-w-4xl text-center">
-          <h1 className="mb-3 bg-gradient-to-r from-emerald-300 to-green-400 bg-clip-text text-4xl font-extrabold text-transparent">Application submitted</h1>
-          <p className="mb-10 text-gray-300">Your application is permanently locked. These are your submitted projects in priority order.</p>
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-sm font-bold mb-4 shadow-sm">
+            <CheckCircle2 size={16} /> Application Submitted &amp; Locked
+          </div>
+          <h1 className="mb-3 bg-gradient-to-r from-emerald-300 via-teal-300 to-green-400 bg-clip-text text-4xl font-extrabold text-transparent">
+            Your Final Preferences
+          </h1>
+          <p className="mb-10 text-gray-300 text-sm sm:text-base max-w-2xl mx-auto">
+            Your application has been locked. Below are your submitted projects in final preference order with your corresponding Statements of Purpose.
+          </p>
+
           <div className="space-y-6 text-left">
             {submittedProjects.map((project, index) => (
-              <article key={project.id} className="rounded-2xl border border-zinc-700 bg-zinc-900/60 p-6">
-                <h2 className="mb-2 text-xl font-semibold text-white">{index + 1}. {project.project_title}</h2>
-                <p className="mb-4 text-gray-300">{project.project_description}</p>
-                <div className="mb-4 space-y-1 text-sm text-gray-400">
-                  {project.mentor_name && <p><span className="text-gray-200">Mentor:</span> {project.mentor_name}</p>}
-                  {project.mentor_ldap_email && <p><span className="text-gray-200">Mentor LDAP email:</span> {project.mentor_ldap_email}</p>}
-                  <p><span className="text-gray-200">Domains:</span> {[project.project_domain_1, project.project_domain_2].filter(Boolean).join(", ") || "Not specified"}</p>
-                  <p><span className="text-gray-200">Category:</span> {project.project_type || "Not specified"}</p>
-                  {project.project_duration && <p><span className="text-gray-200">Duration:</span> {project.project_duration.toLowerCase().includes("week") ? project.project_duration : `${project.project_duration} weeks`}</p>}
-                  {project.number_of_mentees != null && <p><span className="text-gray-200">Number of mentees:</span> {project.number_of_mentees}</p>}
-                  {project.prerequisites && <p><span className="text-gray-200">Prerequisites:</span> {project.prerequisites}</p>}
-                  {project.project_image && <a className="inline-block text-purple-300 underline" href={project.project_image} target="_blank" rel="noreferrer">Open project image</a>}
+              <article
+                key={project.id}
+                className="rounded-2xl border border-pink-500/20 bg-gradient-to-br from-[#150a2a]/90 via-[#100522]/80 to-[#090214]/95 p-6 shadow-xl"
+              >
+                <div className="flex items-center justify-between border-b border-pink-500/15 pb-3 mb-4">
+                  <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-pink-500/20 text-pink-300 border border-pink-400/30">
+                    Preference #{index + 1}
+                  </span>
+                  <span className="text-xs text-zinc-400">Project ID #{project.id}</span>
                 </div>
-                <p className="whitespace-pre-wrap rounded-xl bg-black/20 p-4 text-sm text-gray-200"><strong className="text-purple-300">Your SOP</strong><br />{project.sop}</p>
+
+                <h2 className="mb-2 text-xl font-bold text-pink-100">
+                  {project.project_title}
+                </h2>
+                <p className="mb-4 text-sm text-gray-300 line-clamp-3">
+                  {project.project_description}
+                </p>
+
+                <div className="mb-4 space-y-1 text-xs sm:text-sm text-gray-400">
+                  {project.mentor_name && (
+                    <p>
+                      <span className="text-pink-300 font-medium">Mentor:</span>{" "}
+                      {project.mentor_name}
+                    </p>
+                  )}
+                  {project.mentor_ldap_email && (
+                    <p>
+                      <span className="text-pink-300 font-medium">Mentor LDAP:</span>{" "}
+                      {project.mentor_ldap_email}
+                    </p>
+                  )}
+                  <p>
+                    <span className="text-pink-300 font-medium">Domains:</span>{" "}
+                    {[project.project_domain_1, project.project_domain_2]
+                      .filter(Boolean)
+                      .join(", ") || "Not specified"}
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-black/40 border border-pink-500/20 p-4 text-sm text-gray-200">
+                  <strong className="text-pink-300 flex items-center gap-1.5 mb-1 text-xs uppercase tracking-wider">
+                    <FileText size={14} /> Statement of Purpose (SOP)
+                  </strong>
+                  <p className="whitespace-pre-wrap mt-1 leading-relaxed">{project.sop}</p>
+                </div>
               </article>
             ))}
           </div>
@@ -121,39 +645,255 @@ const Wishlist = () => {
     );
   }
 
+  // Active Wishlist + SOP View
   return (
-    <section className="min-h-screen bg-gradient-to-b from-[#090514] via-[#140828] to-[#090514] px-4 pb-16 pt-28 text-[#f1e8f8] md:px-8">
-      <div className="mx-auto max-w-c-1315">
-        <div className="text-center">
-          <h1 className="mb-3 bg-gradient-to-r from-pink-400 via-fuchsia-400 to-purple-400 bg-clip-text text-4xl font-extrabold text-transparent md:text-5xl">Wishlist</h1>
-          <p className="text-gray-300">Your basket is ordered by when projects were added. The first five will be used for your application.</p>
-          {projects.length > 5 && <p className="mt-3 text-amber-300">Only the first five projects are included. Projects after rank 5 will not be submitted.</p>}
+    <section className="min-h-screen bg-gradient-to-b from-[#090514] via-[#140828] to-[#070210] px-4 pb-20 pt-28 text-[#f1e8f8] md:px-8">
+      <div className="mx-auto max-w-7xl">
+        {/* Header */}
+        <div className="text-center max-w-3xl mx-auto mb-10">
+          <h1 className="mb-3 bg-gradient-to-r from-pink-400 via-fuchsia-400 to-purple-400 bg-clip-text text-4xl font-extrabold text-transparent md:text-5xl">
+            Wishlist
+          </h1>
+          <p className="text-gray-300 text-sm sm:text-base leading-relaxed">
+            Review all projects in your wishlist below. Arrange your top 5 preferences and write
+            your Statement of Purpose (SOP) for each.
+          </p>
         </div>
 
-        {projects.length === 0 ? (
-          <p className="py-20 text-center text-gray-400">Your basket is empty. Browse Projects and add the ones you want to apply for.</p>
-        ) : (
-          <div className="mt-10 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
-            {projects.map((project, index) => (
-              <div key={project.id} className={`overflow-hidden rounded-2xl border-2 ${index < 5 ? "border-emerald-400/50" : "border-zinc-700 opacity-70"}`}>
-                <WishlistCard
-                  project={project}
-                  applicationRank={index < 5 ? index + 1 : undefined}
-                  onRemove={() => setProjects((previous) => previous.filter((item) => item.id !== project.id))}
-                />
-              </div>
-            ))}
+        {/* ---------------------------------------------------- */}
+        {/* SECTION 1: WISHLIST VIEW (TOP)                       */}
+        {/* ---------------------------------------------------- */}
+        <div className="mb-16">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-4 border-b border-pink-500/20 mb-6 gap-2">
+            <div>
+              <h2 className="text-2xl font-bold text-white flex items-center gap-2">
+                <Bookmark className="text-pink-400" size={24} />
+                Wishlist View
+                <span className="text-xs px-2.5 py-0.5 rounded-full bg-pink-500/20 text-pink-300 border border-pink-500/30 font-semibold ml-2">
+                  {wishlist.length} {wishlist.length === 1 ? "Project" : "Projects"}
+                </span>
+              </h2>
+              <p className="text-xs text-zinc-400 mt-1">
+                Drag cards to rearrange (double tap &amp; drag on mobile) or click Swap to exchange preferences. Cards show &ldquo;No SOP&rdquo; or your typed SOP snippet.
+              </p>
+            </div>
           </div>
-        )}
 
-        {projects.length > 0 && (
-          <div className="mt-12 flex justify-center">
-            <motion.button whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }} onClick={handleContinue} className="rounded-full bg-gradient-to-r from-pink-500 via-fuchsia-600 to-purple-600 px-8 py-3 text-lg font-semibold text-white shadow-[0_0_25px_rgba(236,72,153,0.4)]">
-              Final Submission
+          {wishlist.length === 0 ? (
+            <div className="text-center py-16 px-4 rounded-2xl border-2 border-dashed border-pink-500/20 bg-purple-950/10">
+              <Layers size={40} className="mx-auto text-pink-400/50 mb-3" />
+              <p className="text-base text-gray-300 font-medium">Your wishlist is currently empty.</p>
+              <p className="text-xs text-zinc-500 mt-1 max-w-sm mx-auto">
+                Explore the Projects page and click the heart icon on any projects you want to apply for.
+              </p>
+            </div>
+          ) : (
+            <motion.div
+              layout
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 gap-6"
+            >
+              {wishlist.map((project, idx) => {
+                const preferenceRank = getPreferenceRank(project.id);
+                const currentSop = sops[project.id];
+                const isSwapSource = swappingProjectId === project.id;
+                const isSwapTarget = swappingProjectId !== null && swappingProjectId !== project.id;
+                const isDragging = draggedWishlistIndex === idx;
+                const isDragOverTarget = dragOverWishlistIndex === idx && draggedWishlistIndex !== null && draggedWishlistIndex !== idx;
+
+                return (
+                  <motion.div
+                    key={project.id}
+                    layout
+                    animate={
+                      isDragging
+                        ? { scale: 1.05, y: -12, rotate: -2, zIndex: 40 }
+                        : isDragOverTarget
+                        ? { scale: 0.97, y: 0, rotate: 0, zIndex: 10 }
+                        : { scale: 1, y: 0, rotate: 0, zIndex: 1 }
+                    }
+                    whileHover={!isDragging ? { y: -4 } : {}}
+                    transition={{
+                      type: "spring",
+                      damping: 24,
+                      stiffness: 300,
+                    }}
+                    className="h-full flex flex-col relative"
+                  >
+                    <WishlistProjectCard
+                      project={project}
+                      sop={currentSop}
+                      preferenceRank={preferenceRank}
+                      onRemove={() => handleRemoveFromWishlist(project.id)}
+                      isSwapSource={isSwapSource}
+                      isSwapTarget={isSwapTarget}
+                      onSwapClick={() => handleSwapClick(project.id)}
+                      isDragging={isDragging}
+                      isDragOverTarget={isDragOverTarget}
+                      onDragStart={(e) => handleWishlistDragStart(e, idx)}
+                      onDragOver={(e) => handleWishlistDragOver(e, idx)}
+                      onDrop={(e) => handleWishlistDrop(e, idx)}
+                      onDragEnd={handleWishlistDragEnd}
+                      onTouchStart={(e) => handleWishlistTouchStart(e, idx)}
+                      onTouchMove={handleWishlistTouchMove}
+                      onTouchEnd={handleWishlistTouchEnd}
+                      onTouchCancel={handleWishlistTouchEnd}
+                      dataIndex={idx}
+                    />
+                  </motion.div>
+                );
+              })}
+            </motion.div>
+          )}
+
+          {/* Mobile active drag floating banner */}
+          {isMobileDragging && draggedWishlistIndex !== null && (
+            <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full bg-gradient-to-r from-pink-500 via-fuchsia-500 to-purple-600 text-white font-bold text-xs sm:text-sm shadow-[0_0_35px_rgba(236,72,153,0.6)] flex items-center gap-2 pointer-events-none animate-pulse">
+              <GripVertical size={16} />
+              <span>Moving preference &mdash; Release over any slot</span>
+            </div>
+          )}
+        </div>
+
+        {/* ---------------------------------------------------- */}
+        {/* SECTION 2: SOP VIEW (BOTTOM)                         */}
+        {/* ---------------------------------------------------- */}
+        <div className="pt-6">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-4 border-b border-pink-500/20 mb-6 gap-2">
+            <div>
+              <h2 className="text-2xl font-bold text-white flex items-center gap-2">
+                <FileText className="text-pink-400" size={24} />
+                SOP View
+              </h2>
+              <p className="text-xs text-zinc-400 mt-1">
+                Review your top 5 preferences below and write your Statement of Purpose (SOP) in front of each slot.
+              </p>
+            </div>
+
+            <div className="text-xs text-zinc-400">
+              Preferences filled:{" "}
+              <span className="font-bold text-pink-300">
+                {preferenceSlots.filter(Boolean).length} / 5
+              </span>
+            </div>
+          </div>
+
+          <div className="space-y-6">
+            {[1, 2, 3, 4, 5].map((slotNum) => {
+              const slotIdx = slotNum - 1;
+              const project = preferenceSlots[slotIdx];
+              const sopText = project ? sops[project.id] || "" : "";
+
+              return (
+                <motion.div
+                  key={slotNum}
+                  layout
+                  transition={{
+                    type: "spring",
+                    damping: 24,
+                    stiffness: 280,
+                  }}
+                >
+                  <PrioritySlotRow
+                    slotNumber={slotNum}
+                    project={project}
+                    sopText={sopText}
+                    onSopChange={(text) => {
+                      if (project) {
+                        handleSopChange(project.id, text);
+                      }
+                    }}
+                    onClearSlot={() => clearPreferenceSlot(slotIdx)}
+                    availableProjects={wishlist}
+                    onSelectProject={(selectedProject) =>
+                      assignProjectToSlot(selectedProject, slotNum)
+                    }
+                  />
+                </motion.div>
+              );
+            })}
+          </div>
+
+          {/* Submission Action Bar */}
+          <div className="mt-12 flex flex-col items-center justify-center p-8 rounded-2xl border border-pink-500/30 bg-gradient-to-r from-[#170a2c]/90 via-[#100522]/90 to-[#170a2c]/90 shadow-[0_0_35px_rgba(236,72,153,0.2)] text-center">
+            <h3 className="text-lg font-bold text-white mb-1">Ready to submit your application?</h3>
+            <p className="text-xs sm:text-sm text-zinc-400 mb-6 max-w-xl">
+              Ensure all your preference slots are filled and you have crafted your Statement of Purpose (SOP) for each chosen project. Once submitted, your application cannot be modified.
+            </p>
+
+            <motion.button
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.97 }}
+              disabled={submitting}
+              onClick={handleInitiateSubmit}
+              className="inline-flex items-center gap-2.5 rounded-full bg-gradient-to-r from-pink-500 via-fuchsia-600 to-purple-600 px-9 py-3.5 text-base sm:text-lg font-bold text-white shadow-[0_0_30px_rgba(236,72,153,0.4)] hover:brightness-110 transition disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {submitting ? (
+                <>
+                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  <span>Submitting Application...</span>
+                </>
+              ) : (
+                <>
+                  <Send size={18} />
+                  <span>Submit Final Application</span>
+                </>
+              )}
             </motion.button>
           </div>
-        )}
+        </div>
       </div>
+
+      {/* Confirmation Modal Before Final Preferences Submit */}
+      <AnimatePresence>
+        {showConfirmModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.9 }}
+              className="max-w-md w-full p-6 sm:p-8 rounded-2xl bg-[#21162d] border border-purple-500/30 shadow-2xl space-y-4"
+            >
+              <div className="w-12 h-12 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto">
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                  />
+                </svg>
+              </div>
+
+              <div className="text-center">
+                <h3 className="text-xl font-bold text-white">
+                  Confirm Final Preferences?
+                </h3>
+                <p className="text-sm text-gray-300 mt-2 leading-relaxed">
+                  Submitting your application is <strong>permanent</strong>. Once submitted, your preferences will be locked and you will <strong>NOT</strong> be able to change your project rankings or edit your Statements of Purpose (SOPs).
+                </p>
+              </div>
+
+              <div className="pt-2 flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmModal(false)}
+                  className="flex-1 py-3 px-4 rounded-xl bg-white/10 hover:bg-white/15 text-gray-300 hover:text-white font-medium text-sm transition"
+                >
+                  Go Back
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmSubmit}
+                  disabled={submitting}
+                  className="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-400 hover:to-purple-500 text-white font-semibold text-sm transition shadow-lg shadow-pink-500/25 disabled:opacity-50"
+                >
+                  {submitting ? "Submitting..." : "Yes, Submit Final"}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </section>
   );
 };

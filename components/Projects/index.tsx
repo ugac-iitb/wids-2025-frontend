@@ -4,7 +4,6 @@ import { motion } from "framer-motion";
 import ProjectCard from "./projectcard";
 import { ProjectItem } from "@/types/projectitem";
 import { API_URL, clientID, redirectURI } from "@/lib/constants";
-import { catalogProjects } from "@/lib/catalog";
 import { apiErrorMessage } from "@/lib/apiError";
 import { Search } from "lucide-react";
 
@@ -46,29 +45,31 @@ const Project = () => {
 
   useEffect(() => {
     (async () => {
-      const catalog = catalogProjects.map((project) => ({
-        id: project.id,
-        project_title: project.project_name,
-        project_type: project.project_category,
-        project_domain_1: project.project_domains[0] || "",
-        project_domain_2: project.project_domains[1] || "",
-        difficulty: "",
-        mentor: { id: 0, name: project.mentor_name, email: project.mentor_ldap_mail, roll_no: null, is_mentor: true },
-        is_wishlisted: false,
-      } as unknown as ProjectItem));
-      setProjects(catalog);
       const token = localStorage.getItem("access_token");
-      setIsLoggedIn(Boolean(token));
-      setLoading(false);
+      if (!token) {
+        setIsLoggedIn(false);
+        setLoading(false);
+        return;
+      }
 
-      if (!token) return;
+      setIsLoggedIn(true);
       try {
         const data = await fetchJSON(`${API}/api/project`);
-        const savedIds = new Set<number>((data.items || []).filter((item: ProjectItem) => item.is_wishlisted).map((item: ProjectItem) => item.id));
-        setProjects(catalog.map((project) => ({ ...project, is_wishlisted: savedIds.has(project.id) })));
-      } catch (err) {
-        console.error("Could not load basket status:", err);
-        setIsLoggedIn(Boolean(localStorage.getItem("access_token")));
+        setProjects(data.items || []);
+      } catch (err: any) {
+        console.error("Could not load projects:", err);
+        if (
+          err?.message?.includes("401") ||
+          err?.message?.toLowerCase().includes("unauthorized") ||
+          err?.message?.toLowerCase().includes("authentication")
+        ) {
+          localStorage.removeItem("access_token");
+          setIsLoggedIn(false);
+        } else {
+          setError(err?.message || "Failed to load projects.");
+        }
+      } finally {
+        setLoading(false);
       }
     })();
   }, []);

@@ -108,7 +108,7 @@ const AboutPage = () => {
       <section className="relative min-h-[440px] w-full bg-gradient-to-br from-[#1c082e] via-[#12061e] to-[#07030e] flex items-center overflow-hidden">
         <div
           className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-20 pointer-events-none"
-          style={{ backgroundImage: "url('/wids-2025/images/logo/analytics-club-logo.jpeg')" }}
+          style={{ backgroundImage: "url('/WiDS/images/logo/analytics-club-logo.jpeg')" }}
           aria-hidden="true"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-[#07030e] pointer-events-none" />
@@ -129,7 +129,7 @@ const AboutPage = () => {
               >
                 <div className="w-28 h-28 sm:w-32 sm:h-32 mx-auto mb-4 rounded-2xl overflow-hidden border-2 border-pink-500/30 p-2 bg-black/40 shadow-[0_0_25px_rgba(236,72,153,0.25)] flex items-center justify-center">
                   <img
-                    src="/wids-2025/images/logo/analytics-club-logo.jpeg"
+                    src="/WiDS/images/logo/analytics-club-logo.jpeg"
                     alt="Analytics Club IIT Bombay"
                     className="w-full h-full object-cover rounded-xl"
                   />

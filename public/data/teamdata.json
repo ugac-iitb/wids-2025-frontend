@@ -2,77 +2,77 @@
   {
     "id": 1,
     "name": "Tanya Meghani",
-    "imagePath": "/wids-2025/images/members/Tanya.png",
+    "imagePath": "/WiDS/images/members/Tanya.png",
     "designation": "Manager, Analytics Club",
     "contactNumber": "62645 92527"
   },
   {
     "id": 2,
     "name": "Arjun Gupta",
-    "imagePath": "/wids-2025/images/members/Arjun_Gupta.jpeg",
+    "imagePath": "/WiDS/images/members/Arjun_Gupta.jpeg",
     "designation": "Convener, Analytics Club",
     "contactNumber": "93118 66648"
   },
   {
     "id": 3,
     "name": "Mustansir Patheria",
-    "imagePath": "/wids-2025/images/members/Mustansir.jpeg",
+    "imagePath": "/WiDS/images/members/Mustansir.jpeg",
     "designation": "Convener, Analytics Club",
     "contactNumber": "74709 88669"
   },
   {
     "id": 4,
     "name": "Ayush Sharma ",
-    "imagePath": "/wids-2025/images/members/Ayush.jpeg",
+    "imagePath": "/WiDS/images/members/Ayush.jpeg",
     "designation": "Convener, Analytics Club",
     "contactNumber": "79761 39687"
   },
   {
     "id": 5,
     "name": "Srishti Yadav",
-    "imagePath": "/wids-2025/images/members/Srishti.jpeg",
+    "imagePath": "/WiDS/images/members/Srishti.jpeg",
     "designation": "Convener, Analytics Club",
     "contactNumber": "70111 40438"
   },
   {
     "id": 6,
     "name": "Surhud Naik",
-    "imagePath": "/wids-2025/images/members/Surhud.png",
+    "imagePath": "/WiDS/images/members/Surhud.png",
     "designation": "UGAC Web Head",
     "contactNumber": "96193 64473 (For technical issues only)"
   },
   {
     "id": 7,
     "name": "Ansh Oswal",
-    "imagePath": "/wids-2025/images/members/Ansh.jpeg",
+    "imagePath": "/WiDS/images/members/Ansh.jpeg",
     "designation": "UGAC Web Head",
     "contactNumber": "77579 68925 (For technical issues only)"
   },
   {
     "id": 8,
     "name": "Sarbjeet Singh Pal",
-    "imagePath": "/wids-2025/images/members/Sarbjeet.jpeg",
+    "imagePath": "/WiDS/images/members/Sarbjeet.jpeg",
     "designation": "UGAC Web Convenor",
     "contactNumber": "78275 60910"
   },
   {
     "id": 9,
     "name": "Nisarg Rathod",
-    "imagePath": "/wids-2025/images/members/Nisarg.jpeg",
+    "imagePath": "/WiDS/images/members/Nisarg.jpeg",
     "designation": "UGAC Web Convenor",
     "contactNumber": "89800 13739"
   },
   {
     "id": 10,
     "name": "Saral Sachan",
-    "imagePath": "/wids-2025/images/members/Saral.jpeg",
+    "imagePath": "/WiDS/images/members/Saral.jpeg",
     "designation": "UGAC Web Convenor",
     "contactNumber": "63936 13681"
   },
   {
     "id": 11,
     "name": "Arjun V",
-    "imagePath": "/wids-2025/images/members/Arjun.jpeg",
+    "imagePath": "/WiDS/images/members/Arjun.jpeg",
     "designation": "UGAC Web Convenor",
     "contactNumber": "80888 91157"
   }
