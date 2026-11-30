@@ -52,6 +52,7 @@ const Wishlist = () => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
 
   // Drag states for rearranging wishlist
   const [draggedWishlistIndex, setDraggedWishlistIndex] = useState<number | null>(null);
@@ -338,8 +339,8 @@ const Wishlist = () => {
     }
   };
 
-  // Final Application Submission
-  const handleFinalSubmit = async () => {
+  // Final Application Submission - Step 1: Pre-validation & opening confirmation modal
+  const handleInitiateSubmit = () => {
     if (!MENTEE_REGISTRATION_OPEN) {
       alert("Mentee registrations / preference submission are not currently open.");
       return;
@@ -375,13 +376,18 @@ const Wishlist = () => {
       }
     }
 
-    const confirmSubmit = window.confirm(
-      "Are you sure you want to submit your final preferences?\n\nOnce submitted, your application is permanently locked and cannot be changed."
-    );
-    if (!confirmSubmit) return;
+    // Open custom confirmation modal (matching mentor portal UI)
+    setShowConfirmModal(true);
+  };
 
+  // Final Application Submission - Step 2: Executing confirmed final submit
+  const handleConfirmSubmit = async () => {
+    setShowConfirmModal(false);
     setSubmitting(true);
     setError(null);
+
+    const requiredCount = Math.min(5, wishlist.length);
+    const activeSlots = preferenceSlots.slice(0, requiredCount);
 
     try {
       const payload = {
@@ -675,7 +681,7 @@ const Wishlist = () => {
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.97 }}
               disabled={submitting}
-              onClick={handleFinalSubmit}
+              onClick={handleInitiateSubmit}
               className="inline-flex items-center gap-2.5 rounded-full bg-gradient-to-r from-pink-500 via-fuchsia-600 to-purple-600 px-9 py-3.5 text-base sm:text-lg font-bold text-white shadow-[0_0_30px_rgba(236,72,153,0.4)] hover:brightness-110 transition disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {submitting ? (
@@ -693,6 +699,58 @@ const Wishlist = () => {
           </div>
         </div>
       </div>
+
+      {/* Confirmation Modal Before Final Preferences Submit */}
+      <AnimatePresence>
+        {showConfirmModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.9 }}
+              className="max-w-md w-full p-6 sm:p-8 rounded-2xl bg-[#21162d] border border-purple-500/30 shadow-2xl space-y-4"
+            >
+              <div className="w-12 h-12 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto">
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                  />
+                </svg>
+              </div>
+
+              <div className="text-center">
+                <h3 className="text-xl font-bold text-white">
+                  Confirm Final Preferences?
+                </h3>
+                <p className="text-sm text-gray-300 mt-2 leading-relaxed">
+                  Submitting your application is <strong>permanent</strong>. Once submitted, your preferences will be locked and you will <strong>NOT</strong> be able to change your project rankings or edit your Statements of Purpose (SOPs).
+                </p>
+              </div>
+
+              <div className="pt-2 flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmModal(false)}
+                  className="flex-1 py-3 px-4 rounded-xl bg-white/10 hover:bg-white/15 text-gray-300 hover:text-white font-medium text-sm transition"
+                >
+                  Go Back
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmSubmit}
+                  disabled={submitting}
+                  className="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-400 hover:to-purple-500 text-white font-semibold text-sm transition shadow-lg shadow-pink-500/25 disabled:opacity-50"
+                >
+                  {submitting ? "Submitting..." : "Yes, Submit Final"}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </section>
   );
 };
