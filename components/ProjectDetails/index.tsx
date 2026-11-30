@@ -4,8 +4,7 @@ import React, { useEffect, useState } from "react";
 import ProjectDetailsCard from "./ProjectDetailsCard";
 import { ProjectItem } from "@/types/projectitem";
 import { useRouter } from "next/navigation";
-import { API_URL, MENTEE_REGISTRATION_OPEN } from "@/lib/constants";
-import { getCatalogProject } from "@/lib/catalog";
+import { API_URL, clientID, redirectURI, MENTEE_REGISTRATION_OPEN } from "@/lib/constants";
 import { apiErrorMessage } from "@/lib/apiError";
 
 type ProjectDetailsPageProps = {
@@ -13,6 +12,10 @@ type ProjectDetailsPageProps = {
 };
 
 const API = API_URL.replace(/\/+$/, ""); // ensure no trailing slash
+
+const authUrl = `https://gymkhana.iitb.ac.in/profiles/oauth/authorize/?client_id=${clientID}&response_type=code&scope=basic%20profile%20ldap%20program&redirect_uri=${encodeURIComponent(
+  redirectURI
+)}&state=some_state`;
 
 const ProjectDetailsPage = ({ projectId }: ProjectDetailsPageProps) => {
   const router = useRouter();
@@ -52,6 +55,7 @@ const ProjectDetailsPage = ({ projectId }: ProjectDetailsPageProps) => {
   const [project, setProject] = useState<ProjectItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isLoggedIn, setIsLoggedIn] = useState(true);
 
   async function fetchJSON(url: string, opts: RequestInit = {}) {
     const token = localStorage.getItem("access_token") ?? "";
@@ -73,40 +77,33 @@ const ProjectDetailsPage = ({ projectId }: ProjectDetailsPageProps) => {
 
   useEffect(() => {
     (async () => {
-      try {
-        const record = getCatalogProject(Number(projectId));
-        if (!record) throw new Error("Project not found.");
-        const details = {
-          id: record.id,
-          project_title: record.project_name,
-          project_description: record.project_description,
-          project_domain_1: record.project_domains[0] || "",
-          project_domain_2: record.project_domains[1] || "",
-          project_type: record.project_category,
-          difficulty: "",
-          duration_weeks: record.project_duration_weeks,
-          weekly_hours: "",
-          number_of_mentees: record.number_of_mentees,
-          pre_requisites: record.prerequisites,
-          project_image: record.project_image_drive_link,
-          project_image_drive_link: record.project_image_drive_link,
-          mentor: { id: 0, name: record.mentor_name, email: record.mentor_ldap_mail, roll_no: null, is_mentor: true },
-          is_wishlisted: false,
-        } as unknown as ProjectItem;
-        setProject(details);
+      const token = localStorage.getItem("access_token");
+      if (!token) {
+        setIsLoggedIn(false);
+        setLoading(false);
+        return;
+      }
 
-        const token = localStorage.getItem("access_token");
-        if (token) {
-          try {
-            const data = await fetchJSON(`${API}/api/get_project_details/${projectId}`);
-            setProject({ ...details, is_wishlisted: Boolean(data.project?.is_wishlisted) });
-          } catch (err) {
-            console.error("Could not load basket status:", err);
-          }
+      setIsLoggedIn(true);
+      try {
+        const data = await fetchJSON(`${API}/api/get_project_details/${projectId}`);
+        if (data.ok && data.project) {
+          setProject(data.project);
+        } else {
+          throw new Error("Project not found.");
         }
       } catch (err: any) {
         console.error("Projects load error:", err);
-        setError(err?.message || "Failed to fetch project details.");
+        if (
+          err?.message?.includes("401") ||
+          err?.message?.toLowerCase().includes("unauthorized") ||
+          err?.message?.toLowerCase().includes("authentication")
+        ) {
+          localStorage.removeItem("access_token");
+          setIsLoggedIn(false);
+        } else {
+          setError(err?.message || "Failed to fetch project details.");
+        }
       } finally {
         setLoading(false);
       }
@@ -156,6 +153,56 @@ const ProjectDetailsPage = ({ projectId }: ProjectDetailsPageProps) => {
         <div className="text-center text-gray-400 mt-10">Loading project details...</div>
       </div>
     );
+
+  if (!isLoggedIn) {
+    return (
+      <div className="relative w-full flex flex-col items-center justify-center min-h-[60vh] text-center px-4 pt-16 pb-12">
+        {renderBackButton()}
+        <div className="p-8 sm:p-10 rounded-2xl border border-pink-500/30 bg-[#120726]/80 backdrop-blur-xl max-w-lg shadow-[0_0_40px_rgba(236,72,153,0.2)]">
+          <div className="w-16 h-16 rounded-full bg-pink-500/10 border border-pink-500/30 flex items-center justify-center mx-auto mb-5 text-pink-400 shadow-[0_0_15px_rgba(236,72,153,0.3)]">
+            <svg
+              className="w-8 h-8"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+              />
+            </svg>
+          </div>
+          <h2 className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-pink-300 via-fuchsia-300 to-purple-300 bg-clip-text text-transparent mb-3">
+            Authentication Required
+          </h2>
+          <p className="text-[#f1e8f8]/80 mb-8 leading-relaxed text-sm sm:text-base">
+            Please log in with IITB SSO to view project details
+          </p>
+          <a
+            href={authUrl}
+            className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-pink-500 via-fuchsia-500 to-purple-600 px-8 py-3 text-white font-semibold hover:from-pink-400 hover:to-purple-500 transition shadow-[0_0_25px_rgba(236,72,153,0.4)] hover:scale-105 active:scale-95"
+          >
+            <span>Log in with IITB SSO</span>
+            <svg
+              className="w-4 h-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M14 5l7 7m0 0l-7 7m7-7H3"
+              />
+            </svg>
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   if (error)
     return (

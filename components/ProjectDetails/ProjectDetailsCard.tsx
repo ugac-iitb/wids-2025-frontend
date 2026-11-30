@@ -1,9 +1,10 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import { motion } from "framer-motion";
 import { ProjectItem } from "@/types/projectitem";
+import { getProjectImageUrl } from "@/lib/image";
 
 type ProjectDetailsCardProps = {
   project: ProjectItem;
@@ -15,7 +16,11 @@ const ProjectDetailsCard = ({
   onWishlistToggle,
 }: ProjectDetailsCardProps) => {
   const isWishlisted = !!project.is_wishlisted;
-  const imgSrc = `/WiDS/images/projects/project_image_${project.id}.jpg`;
+  const [imgSrc, setImgSrc] = useState<string>(() => getProjectImageUrl(project));
+
+  useEffect(() => {
+    setImgSrc(getProjectImageUrl(project));
+  }, [project.project_image_drive_link, project.project_image, project.id]);
 
   const durationDisplay = project.duration_weeks
     ? String(project.duration_weeks).toLowerCase().includes("week")
@@ -84,6 +89,8 @@ const ProjectDetailsCard = ({
                 alt={project.project_title}
                 fill
                 priority
+                unoptimized
+                onError={() => setImgSrc("/WiDS/images/placeholder.png")}
                 className="object-cover transition-transform duration-700 group-hover:scale-105"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#080214] via-transparent to-transparent opacity-60" />
@@ -155,18 +162,41 @@ const ProjectDetailsCard = ({
               </h3>
             </div>
 
-            <div className="space-y-1">
-              <h4 className="text-base sm:text-lg font-bold text-pink-100">
-                {project.mentor?.name || "Mentor to be announced"}
-              </h4>
-              {project.mentor?.email && (
-                <a
-                  href={`mailto:${project.mentor.email}`}
-                  className="text-xs text-pink-300 hover:text-white underline font-mono transition block"
-                >
-                  {project.mentor.email}
-                </a>
-              )}
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <h4 className="text-base sm:text-lg font-bold text-pink-100">
+                  {project.mentor?.name || "Mentor to be announced"}
+                </h4>
+                {project.mentor?.email && (
+                  <a
+                    href={`mailto:${project.mentor.email}`}
+                    className="text-xs text-pink-300 hover:text-white underline font-mono transition block"
+                  >
+                    {project.mentor.email}
+                  </a>
+                )}
+              </div>
+
+              {project.co_mentor?.name &&
+                project.co_mentor.name.trim() !== "" &&
+                project.co_mentor.name !== project.mentor?.name && (
+                  <div className="space-y-1 pt-2.5 border-t border-pink-500/10">
+                    <div className="text-[10px] font-semibold text-purple-300 uppercase tracking-wider">
+                      Co-Mentor
+                    </div>
+                    <h4 className="text-base sm:text-lg font-bold text-pink-100">
+                      {project.co_mentor.name}
+                    </h4>
+                    {project.co_mentor.email && (
+                      <a
+                        href={`mailto:${project.co_mentor.email}`}
+                        className="text-xs text-pink-300 hover:text-white underline font-mono transition block"
+                      >
+                        {project.co_mentor.email}
+                      </a>
+                    )}
+                  </div>
+                )}
             </div>
           </div>
 

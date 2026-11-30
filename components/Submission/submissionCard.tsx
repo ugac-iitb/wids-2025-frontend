@@ -1,8 +1,9 @@
 "use client";
 import { motion } from "framer-motion";
 import Image from "next/image";
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { ProjectItem } from "@/types/projectitem";
+import { getProjectImageUrl } from "@/lib/image";
 
 type Props = {
   project: ProjectItem;
@@ -25,8 +26,11 @@ const SubmissionCard = ({ project, onSopChange }: Props) => {
       project_image,
   } = project;
 
-  const safeSrc = `/WiDS/images/projects/project_image_${project.id}.jpg` || "/WiDS/images/placeholder.png";
+  const [safeSrc, setSafeSrc] = useState<string>(() => getProjectImageUrl(project));
 
+  useEffect(() => {
+    setSafeSrc(getProjectImageUrl(project));
+  }, [project.project_image_drive_link, project.project_image, project.id]);
 
   const handleSopChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     onSopChange(e.target.value);
@@ -54,6 +58,8 @@ const SubmissionCard = ({ project, onSopChange }: Props) => {
           src={safeSrc}
           alt={project_title}
           fill
+          unoptimized
+          onError={() => setSafeSrc("/WiDS/images/placeholder.png")}
           className="object-cover transition-transform duration-500 hover:scale-105"
         />
       </div>

@@ -4,8 +4,9 @@ import { motion } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
 import { ProjectItem } from "@/types/projectitem";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { API_URL } from "@/lib/constants";
+import { getProjectImageUrl } from "@/lib/image";
 
 const API = `${API_URL}`;
 
@@ -20,8 +21,11 @@ const MentorProjectCard = ({ project }: { project: ProjectItem }) => {
   } = project;
 
   const [loading, setLoading] = useState(false);
+  const [imgSrc, setImgSrc] = useState<string>(() => getProjectImageUrl(project));
 
-  const imgSrc = `/WiDS/images/projects/project_image_${project.id}.jpg` || "/WiDS/images/placeholder.png";
+  useEffect(() => {
+    setImgSrc(getProjectImageUrl(project));
+  }, [project.project_image_drive_link, project.project_image, project.id]);
 
   const tags = [project_type, difficulty, project_domain_1, project_domain_2].filter(
     (t) => t && t.trim().length > 0
@@ -52,6 +56,8 @@ const MentorProjectCard = ({ project }: { project: ProjectItem }) => {
                 src={imgSrc}
                 alt={project_title}
                 fill
+                unoptimized
+                onError={() => setImgSrc("/WiDS/images/placeholder.png")}
                 className="object-cover transition-transform duration-500 hover:scale-105"
               />
             </Link>

@@ -1,9 +1,10 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ProjectItem } from "@/types/projectitem";
+import { getProjectImageUrl } from "@/lib/image";
 import {
   HeartOff,
   GripVertical,
@@ -49,7 +50,12 @@ const WishlistProjectCard: React.FC<WishlistProjectCardProps> = ({
   onDrop,
 }) => {
   const { id, project_title, project_type, project_domain_1, project_domain_2 } = project;
-  const safeSrc = `/WiDS/images/projects/project_image_${id}.jpg`;
+  const [imgSrc, setImgSrc] = useState<string>(() => getProjectImageUrl(project));
+
+  useEffect(() => {
+    setImgSrc(getProjectImageUrl(project));
+  }, [project.project_image_drive_link, project.project_image, project.id]);
+
   const sopSnippet = getSopPreview(sop);
   const hasSop = sop && sop.trim().length > 0;
 
@@ -100,9 +106,11 @@ const WishlistProjectCard: React.FC<WishlistProjectCardProps> = ({
         <div className="relative w-full h-40 sm:h-44 overflow-hidden rounded-xl">
           <Link href={`/projects/${id}`} aria-label={`Open project: ${project_title}`} className="block h-full">
             <Image
-              src={safeSrc}
+              src={imgSrc}
               alt={project_title || "Project image"}
               fill
+              unoptimized
+              onError={() => setImgSrc("/WiDS/images/placeholder.png")}
               className="object-cover transition-transform duration-500 group-hover:scale-105"
             />
           </Link>

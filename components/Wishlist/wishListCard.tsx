@@ -3,10 +3,11 @@ import { motion } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
 import { ProjectItem } from "@/types/projectitem";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Heart, HeartOff } from "lucide-react";
 import { API_URL } from "@/lib/constants";
 import { apiErrorMessage } from "@/lib/apiError";
+import { getProjectImageUrl } from "@/lib/image";
 
 const API = `${API_URL}`;
 
@@ -29,8 +30,11 @@ const ProjectCard = ({ project, onRemove, applicationRank }: ProjectCardProps) =
 
   const [isWishlisted, setIsWishlisted] = useState<boolean>(is_wishlisted ?? false);
   const [loading, setLoading] = useState(false);
+  const [safeSrc, setSafeSrc] = useState<string>(() => getProjectImageUrl(project));
 
-  const safeSrc = `/WiDS/images/projects/project_image_${project.id}.jpg`;
+  useEffect(() => {
+    setSafeSrc(getProjectImageUrl(project));
+  }, [project.project_image_drive_link, project.project_image, project.id]);
 
   const tags = [project_type, difficulty, project_domain_1, project_domain_2].filter(
     (t) => t && t.trim().length > 0
@@ -114,6 +118,8 @@ const ProjectCard = ({ project, onRemove, applicationRank }: ProjectCardProps) =
                 src={safeSrc}
                 alt={project_title}
                 fill
+                unoptimized
+                onError={() => setSafeSrc("/WiDS/images/placeholder.png")}
                 className="object-cover transition-transform duration-500 group-hover:scale-105"
               />
             </div>

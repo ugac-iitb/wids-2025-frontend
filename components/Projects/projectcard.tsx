@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { Heart, HeartOff } from "lucide-react";
 import { API_URL, MENTEE_REGISTRATION_OPEN } from "@/lib/constants";
 import { apiErrorMessage } from "@/lib/apiError";
+import { getProjectImageUrl } from "@/lib/image";
 
 const API = `${API_URL}`;
 
@@ -21,10 +22,12 @@ const ProjectCard = ({ project }: { project: ProjectItem }) => {
   // Wishlist feature placeholder
   const [isWishlisted, setIsWishlisted] = useState<boolean>(is_wishlisted || false);
   const [loading, setLoading] = useState(false);
+  const [imgSrc, setImgSrc] = useState<string>(() => getProjectImageUrl(project));
 
   useEffect(() => setIsWishlisted(Boolean(is_wishlisted)), [is_wishlisted]);
-
-  const imgSrc = `/WiDS/images/projects/project_image_${project.id}.jpg` || "/WiDS/images/placeholder.png";
+  useEffect(() => {
+    setImgSrc(getProjectImageUrl(project));
+  }, [project.project_image_drive_link, project.project_image, project.id]);
 
 
   const handleWishlistToggle = async () => {
@@ -95,6 +98,8 @@ const ProjectCard = ({ project }: { project: ProjectItem }) => {
                 src={imgSrc}
                 alt={project_title}
                 fill
+                unoptimized
+                onError={() => setImgSrc("/WiDS/images/placeholder.png")}
                 className="object-cover transition-transform duration-500 group-hover:scale-105"
               />
             </Link>
