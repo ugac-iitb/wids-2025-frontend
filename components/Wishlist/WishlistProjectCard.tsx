@@ -89,6 +89,10 @@ const WishlistProjectCard: React.FC<WishlistProjectCardProps> = ({
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
       onTouchCancel={onTouchCancel}
+      onContextMenu={(e) => {
+        if (isDragging) e.preventDefault();
+      }}
+      style={{ touchAction: isDragging ? "none" : "auto" }}
       className={`flex flex-col h-full overflow-hidden rounded-2xl select-none
                  bg-gradient-to-br from-[#180d2c]/95 via-[#130724]/90 to-[#0a0316]/95
                  border transition-all duration-300 group relative
@@ -129,7 +133,7 @@ const WishlistProjectCard: React.FC<WishlistProjectCardProps> = ({
         <div className="flex items-center gap-1.5 text-pink-300/80 font-medium">
           <GripVertical size={14} className="text-pink-400/60 shrink-0" />
           <span className="hidden sm:inline">Drag to rearrange</span>
-          <span className="sm:hidden text-[11px]">Double tap &amp; drag</span>
+          <span className="sm:hidden text-[11px]">Hold &amp; drag</span>
         </div>
 
         {preferenceRank ? (

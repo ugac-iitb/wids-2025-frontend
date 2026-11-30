@@ -94,10 +94,14 @@ const ProjectDetailsPage = ({ projectId }: ProjectDetailsPageProps) => {
         }
       } catch (err: any) {
         console.error("Projects load error:", err);
+        const msg = err?.message?.toLowerCase() || "";
         if (
           err?.message?.includes("401") ||
-          err?.message?.toLowerCase().includes("unauthorized") ||
-          err?.message?.toLowerCase().includes("authentication")
+          err?.message?.includes("403") ||
+          msg.includes("unauthorized") ||
+          msg.includes("invalid_token") ||
+          msg.includes("token_expired") ||
+          msg.includes("authentication")
         ) {
           localStorage.removeItem("access_token");
           setIsLoggedIn(false);

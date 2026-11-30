@@ -60,12 +60,15 @@ const Wishlist = () => {
   const [dragOverWishlistIndex, setDragOverWishlistIndex] = useState<number | null>(null);
   const [isMobileDragging, setIsMobileDragging] = useState<boolean>(false);
 
-  // Mobile double-tap drag refs
-  const lastTapRef = useRef<{ index: number; time: number; x: number; y: number } | null>(null);
-  const isDoubleTapDraggingRef = useRef<boolean>(false);
+  // Mobile Touch Hold-and-Drag & Viewport Auto-Scroll State and Refs
+  const holdTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const isHoldingRef = useRef<boolean>(false);
   const mobileDragIndexRef = useRef<number | null>(null);
   const mobileTargetIndexRef = useRef<number | null>(null);
   const touchStartCoordRef = useRef<{ x: number; y: number } | null>(null);
+  const currentPointerRef = useRef<{ x: number; y: number } | null>(null);
+  const isDraggingActiveRef = useRef<boolean>(false);
+  const autoScrollRafRef = useRef<number | null>(null);
 
   // Swap state: stores the projectId of the card currently selected for swap
   const [swappingProjectId, setSwappingProjectId] = useState<number | null>(null);
@@ -123,8 +126,21 @@ const Wishlist = () => {
         setPreferenceSlots(initialSlots);
       } catch (err: any) {
         console.error("Wishlist load error:", err);
-        setError(err?.message || "Failed to load your wishlist.");
-        setIsLoggedIn(Boolean(localStorage.getItem("access_token")));
+        const msg = err?.message?.toLowerCase() || "";
+        if (
+          err?.message?.includes("401") ||
+          err?.message?.includes("403") ||
+          msg.includes("unauthorized") ||
+          msg.includes("invalid_token") ||
+          msg.includes("token_expired") ||
+          msg.includes("session expired")
+        ) {
+          localStorage.removeItem("access_token");
+          setIsLoggedIn(false);
+        } else {
+          setError(err?.message || "Failed to load your wishlist.");
+          setIsLoggedIn(Boolean(localStorage.getItem("access_token")));
+        }
       } finally {
         setLoading(false);
       }
@@ -256,123 +272,227 @@ const Wishlist = () => {
     });
   };
 
-  // Wishlist rearranging (drag within Wishlist View - Desktop)
+  // Viewport Boundary Auto-Scrolling Functions
+  const stopAutoScroll = useCallback(() => {
+    if (autoScrollRafRef.current !== null) {
+      cancelAnimationFrame(autoScrollRafRef.current);
+      autoScrollRafRef.current = null;
+    }
+  }, []);
+
+  const startAutoScroll = useCallback(() => {
+    stopAutoScroll();
+
+    const scrollStep = () => {
+      if (!isDraggingActiveRef.current) {
+        autoScrollRafRef.current = null;
+        return;
+      }
+
+      const pointer = currentPointerRef.current;
+      if (pointer) {
+        const { y, x } = pointer;
+        const vh = typeof window !== "undefined" ? window.innerHeight : 800;
+        const edgeZone = 140; // Pixels from top / bottom viewport boundary
+
+        let deltaY = 0;
+        if (y < edgeZone) {
+          // Dragging near or above the top boundary -> scroll UP
+          const dist = edgeZone - y;
+          deltaY = -Math.min(30, Math.max(4, Math.round(dist / 4)));
+        } else if (y > vh - edgeZone) {
+          // Dragging near or below the bottom boundary -> scroll DOWN
+          const dist = y - (vh - edgeZone);
+          deltaY = Math.min(30, Math.max(4, Math.round(dist / 4)));
+        }
+
+        if (deltaY !== 0) {
+          window.scrollBy(0, deltaY);
+
+          // After scrolling, re-evaluate element under pointer so hover target updates even if finger is stationary
+          const safeX = Math.max(10, Math.min(window.innerWidth - 10, x));
+          const safeY = Math.max(10, Math.min(window.innerHeight - 10, y));
+          const elem = document.elementFromPoint(safeX, safeY);
+          if (elem) {
+            const cardElem = elem.closest("[data-wishlist-index]");
+            if (cardElem) {
+              const targetIdx = Number(cardElem.getAttribute("data-wishlist-index"));
+              if (!isNaN(targetIdx) && targetIdx !== mobileTargetIndexRef.current) {
+                mobileTargetIndexRef.current = targetIdx;
+                setDragOverWishlistIndex(targetIdx);
+              }
+            }
+          }
+        }
+      }
+
+      autoScrollRafRef.current = requestAnimationFrame(scrollStep);
+    };
+
+    autoScrollRafRef.current = requestAnimationFrame(scrollStep);
+  }, [stopAutoScroll]);
+
+  // Global listener for desktop drag tracking and unmount cleanup
+  useEffect(() => {
+    const handleGlobalDragOver = (e: DragEvent) => {
+      if (isDraggingActiveRef.current) {
+        currentPointerRef.current = { x: e.clientX, y: e.clientY };
+      }
+    };
+    window.addEventListener("dragover", handleGlobalDragOver);
+    return () => {
+      window.removeEventListener("dragover", handleGlobalDragOver);
+      if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+      if (autoScrollRafRef.current !== null) cancelAnimationFrame(autoScrollRafRef.current);
+    };
+  }, []);
+
+  // Wishlist rearranging (Desktop HTML5 Drag & Drop)
   const handleWishlistDragStart = (e: React.DragEvent, index: number) => {
     setDraggedWishlistIndex(index);
     setDragOverWishlistIndex(null);
+    mobileDragIndexRef.current = index;
+    isDraggingActiveRef.current = true;
+    currentPointerRef.current = { x: e.clientX, y: e.clientY };
     e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData("text/plain", String(index));
+    startAutoScroll();
   };
 
   const handleWishlistDragOver = (e: React.DragEvent, index: number) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
+    currentPointerRef.current = { x: e.clientX, y: e.clientY };
     if (dragOverWishlistIndex !== index) {
       setDragOverWishlistIndex(index);
+      mobileTargetIndexRef.current = index;
     }
   };
 
   const handleWishlistDrop = (e: React.DragEvent, dropIndex: number) => {
     e.preventDefault();
+    stopAutoScroll();
     if (draggedWishlistIndex !== null && draggedWishlistIndex !== dropIndex) {
       reorderWishlist(draggedWishlistIndex, dropIndex);
     }
     setDraggedWishlistIndex(null);
     setDragOverWishlistIndex(null);
+    isDraggingActiveRef.current = false;
+    currentPointerRef.current = null;
   };
 
   const handleWishlistDragEnd = () => {
+    stopAutoScroll();
     setDraggedWishlistIndex(null);
     setDragOverWishlistIndex(null);
+    isDraggingActiveRef.current = false;
+    currentPointerRef.current = null;
   };
 
-  // Mobile Touch Double-Tap & Drag Handlers
+  // Mobile Touch Hold-and-Drag Handlers (Long Press ~280ms)
   const handleWishlistTouchStart = (e: React.TouchEvent, index: number) => {
-    // If the touch originated from an interactive element (button, link, input), skip drag
+    // If touch originated from an interactive element (button, link, input), don't trigger drag
     const target = e.target as HTMLElement | null;
     if (target?.closest("button, a, input, textarea")) {
       return;
     }
+    if (e.touches.length > 1) {
+      return;
+    }
 
     const touch = e.touches[0];
-    const now = Date.now();
-    const prev = lastTapRef.current;
+    touchStartCoordRef.current = { x: touch.clientX, y: touch.clientY };
+    currentPointerRef.current = { x: touch.clientX, y: touch.clientY };
+    mobileDragIndexRef.current = index;
+    mobileTargetIndexRef.current = index;
+    isHoldingRef.current = false;
 
-    // Check if second tap occurred on the same card within 380ms and small movement distance
-    const isDoubleTap =
-      prev &&
-      prev.index === index &&
-      now - prev.time < 380 &&
-      Math.hypot(touch.clientX - prev.x, touch.clientY - prev.y) < 35;
-
-    if (isDoubleTap) {
-      // Second tap detected: activate drag preparation
-      isDoubleTapDraggingRef.current = true;
-      mobileDragIndexRef.current = index;
-      mobileTargetIndexRef.current = index;
-      touchStartCoordRef.current = { x: touch.clientX, y: touch.clientY };
-      lastTapRef.current = null;
-      if (typeof navigator !== "undefined" && navigator.vibrate) {
-        navigator.vibrate(40);
-      }
-    } else {
-      // First tap: record timestamp & coordinates
-      isDoubleTapDraggingRef.current = false;
-      lastTapRef.current = { index, time: now, x: touch.clientX, y: touch.clientY };
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current);
     }
+
+    // Set hold timer: hold for 280ms to initiate dragging
+    holdTimerRef.current = setTimeout(() => {
+      isHoldingRef.current = true;
+      isDraggingActiveRef.current = true;
+      setDraggedWishlistIndex(index);
+      setIsMobileDragging(true);
+
+      if (typeof navigator !== "undefined" && navigator.vibrate) {
+        navigator.vibrate(50);
+      }
+
+      startAutoScroll();
+    }, 280);
   };
 
   const handleWishlistTouchMove = (e: React.TouchEvent) => {
-    if (!isDoubleTapDraggingRef.current) return;
-
+    if (e.touches.length > 1) return;
     const touch = e.touches[0];
     const start = touchStartCoordRef.current;
-    if (!start) return;
 
-    const dist = Math.hypot(touch.clientX - start.x, touch.clientY - start.y);
-    // After moving finger slightly (> 6px) on the second tap, lock into dragging mode
-    if (dist > 6) {
-      if (e.cancelable) {
-        e.preventDefault(); // Stop standard page scroll only while actively dragging
-      }
-
-      if (draggedWishlistIndex === null && mobileDragIndexRef.current !== null) {
-        setDraggedWishlistIndex(mobileDragIndexRef.current);
-        setIsMobileDragging(true);
-      }
-
-      // Check which card is under the current touch point
-      const elem = document.elementFromPoint(touch.clientX, touch.clientY);
-      if (elem) {
-        const cardElem = elem.closest("[data-wishlist-index]");
-        if (cardElem) {
-          const targetIdx = Number(cardElem.getAttribute("data-wishlist-index"));
-          if (!isNaN(targetIdx) && targetIdx !== mobileTargetIndexRef.current) {
-            mobileTargetIndexRef.current = targetIdx;
-            setDragOverWishlistIndex(targetIdx);
+    // If hold has not yet triggered, test if finger moved beyond threshold (user wants to scroll normally)
+    if (!isHoldingRef.current) {
+      if (start) {
+        const dist = Math.hypot(touch.clientX - start.x, touch.clientY - start.y);
+        if (dist > 8) {
+          // Regular page scroll detected, cancel hold
+          if (holdTimerRef.current) {
+            clearTimeout(holdTimerRef.current);
+            holdTimerRef.current = null;
           }
+        }
+      }
+      return;
+    }
+
+    // Hold is active: user is actively dragging the card!
+    if (e.cancelable) {
+      e.preventDefault(); // Stop native page scroll so custom drag & auto-scroll handle it
+    }
+
+    currentPointerRef.current = { x: touch.clientX, y: touch.clientY };
+
+    // Detect hovered card under touch point
+    const elem = document.elementFromPoint(touch.clientX, touch.clientY);
+    if (elem) {
+      const cardElem = elem.closest("[data-wishlist-index]");
+      if (cardElem) {
+        const targetIdx = Number(cardElem.getAttribute("data-wishlist-index"));
+        if (!isNaN(targetIdx) && targetIdx !== mobileTargetIndexRef.current) {
+          mobileTargetIndexRef.current = targetIdx;
+          setDragOverWishlistIndex(targetIdx);
         }
       }
     }
   };
 
   const handleWishlistTouchEnd = () => {
-    if (isDoubleTapDraggingRef.current && mobileDragIndexRef.current !== null) {
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+
+    stopAutoScroll();
+
+    if (isHoldingRef.current && mobileDragIndexRef.current !== null) {
       const fromIdx = mobileDragIndexRef.current;
       const toIdx = mobileTargetIndexRef.current;
       if (toIdx !== null && toIdx !== fromIdx) {
         reorderWishlist(fromIdx, toIdx);
         if (typeof navigator !== "undefined" && navigator.vibrate) {
-          navigator.vibrate([20, 40, 20]);
+          navigator.vibrate([25, 40, 25]);
         }
       }
     }
 
     // Reset touch drag tracking
-    isDoubleTapDraggingRef.current = false;
+    isHoldingRef.current = false;
+    isDraggingActiveRef.current = false;
     mobileDragIndexRef.current = null;
     mobileTargetIndexRef.current = null;
     touchStartCoordRef.current = null;
+    currentPointerRef.current = null;
     setDraggedWishlistIndex(null);
     setDragOverWishlistIndex(null);
     setIsMobileDragging(false);
@@ -674,7 +794,7 @@ const Wishlist = () => {
                 </span>
               </h2>
               <p className="text-xs text-zinc-400 mt-1">
-                Drag cards to rearrange (double tap &amp; drag on mobile) or click Swap to exchange preferences. Cards show &ldquo;No SOP&rdquo; or your typed SOP snippet.
+                Drag cards to rearrange (hold &amp; drag on mobile) or click Swap to exchange preferences. Cards show &ldquo;No SOP&rdquo; or your typed SOP snippet.
               </p>
             </div>
           </div>
