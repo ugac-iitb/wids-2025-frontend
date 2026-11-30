@@ -49,7 +49,7 @@ const WishlistProjectCard: React.FC<WishlistProjectCardProps> = ({
   onDrop,
 }) => {
   const { id, project_title, project_type, project_domain_1, project_domain_2 } = project;
-  const safeSrc = `/wids-2025/images/projects/project_image_${id}.jpg`;
+  const safeSrc = `/WiDS/images/projects/project_image_${id}.jpg`;
   const sopSnippet = getSopPreview(sop);
   const hasSop = sop && sop.trim().length > 0;
 

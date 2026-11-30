@@ -23,7 +23,7 @@ const MemberCard = ({
     {/* Profile Image */}
     <div className="w-44 h-44 mx-auto rounded-full overflow-hidden shadow-xl border-2 border-pink-400/50 shadow-[0_0_25px_rgba(236,72,153,0.25)] group-hover:border-pink-300 group-hover:shadow-[0_0_35px_rgba(236,72,153,0.45)] transition-all duration-300">
       <Image
-        src={member.imagePath || "/wids-2025/images/placeholder.png"}
+        src={member.imagePath || "/WiDS/images/placeholder.png"}
         alt={member.name}
         width={176}
         height={176}
@@ -58,7 +58,7 @@ const TeamIntro = () => {
   const [teamdata, setTeamData] = useState<TeamMember[]>([]);
 
   useEffect(() => {
-    fetch("/wids-2025/data/teamdata.json")
+    fetch("/WiDS/data/teamdata.json")
       .then((res) => res.json())
       .then((data) => setTeamData(data))
       .catch((err) => console.error("Error loading team data:", err));

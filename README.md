@@ -51,7 +51,7 @@ Configure your variables in `.env.local`:
 NEXT_PUBLIC_DEBUG=true
 NEXT_PUBLIC_API_URL=http://127.0.0.1:8000/apis-wids2025
 NEXT_PUBLIC_CLIENT_ID=your_sso_client_id_here
-NEXT_PUBLIC_REDIRECT_URI=http://localhost:3000/wids-2025/process-login/
+NEXT_PUBLIC_REDIRECT_URI=http://localhost:3000/WiDS/process-login/
 ```
 
 ### 4. Run the Development Server
@@ -61,11 +61,11 @@ npm run dev
 
 Open your browser and navigate to:
 ```
-http://localhost:3000/wids-2025/
+http://localhost:3000/WiDS/
 ```
 
 > [!NOTE]
-> The app is hosted under the base path `/wids-2025/`. Always access `http://localhost:3000/wids-2025/` rather than the root `http://localhost:3000/`.
+> The app is hosted under the base path `/WiDS/`. Always access `http://localhost:3000/WiDS/` rather than the root `http://localhost:3000/`.
 
 ---
 
@@ -76,7 +76,7 @@ http://localhost:3000/wids-2025/
 | `NEXT_PUBLIC_DEBUG` | Enables debug logging & local mode | `true` | `false` |
 | `NEXT_PUBLIC_API_URL` | Base URL of the Django backend | `http://127.0.0.1:8000/apis-wids2025` | `https://ugac.gymkhana.iitb.ac.in/apis-wids2025` |
 | `NEXT_PUBLIC_CLIENT_ID`| Gymkhana OAuth2 Client ID | *Your Client ID* | *Production Client ID* |
-| `NEXT_PUBLIC_REDIRECT_URI` | OAuth redirect URI callback | `http://localhost:3000/wids-2025/process-login/` | `https://ugac.gymkhana.iitb.ac.in/wids-2025/process-login/` |
+| `NEXT_PUBLIC_REDIRECT_URI` | OAuth redirect URI callback | `http://localhost:3000/WiDS/process-login/` | `https://ugac.gymkhana.iitb.ac.in/WiDS/process-login/` |
 
 ---
 
@@ -85,13 +85,13 @@ http://localhost:3000/wids-2025/
 Because the site is hosted in production under a subdirectory on the IIT Bombay Gymkhana server, `next.config.js` configures:
 ```javascript
 const nextConfig = {
-  basePath: "/wids-2025",
+  basePath: "/WiDS",
   reactStrictMode: true,
 };
 ```
-* **Internal Next.js `<Link href="/about">`**: Automatically prefixes the link with `/wids-2025/about`.
-* **Static Assets in `public/`**: When referencing images in standard `<img>` tags, prefix with `/wids-2025/` (e.g. `/wids-2025/images/logo/analytics-club-logo.jpeg`).
-* **OAuth Redirect Callback**: Handled at `/wids-2025/process-login/`.
+* **Internal Next.js `<Link href="/about">`**: Automatically prefixes the link with `/WiDS/about`.
+* **Static Assets in `public/`**: When referencing images in standard `<img>` tags, prefix with `/WiDS/` (e.g. `/WiDS/images/logo/analytics-club-logo.jpeg`).
+* **OAuth Redirect Callback**: Handled at `/WiDS/process-login/`.
 
 ---
 
@@ -101,7 +101,7 @@ const nextConfig = {
    ```text
    https://gymkhana.iitb.ac.in/profiles/oauth/authorize/?client_id=<CLIENT_ID>&response_type=code&scope=basic%20profile%20ldap%20program&redirect_uri=<ENCODED_REDIRECT_URI>&state=some_state
    ```
-2. **Callback**: Once authenticated by Gymkhana, the user is redirected back to `/wids-2025/process-login/?code=...`.
+2. **Callback**: Once authenticated by Gymkhana, the user is redirected back to `/WiDS/process-login/?code=...`.
 3. **Token Exchange**: `app/(site)/process-login/page.tsx` grabs the `code` parameter, makes a `POST` request to the backend endpoint `${API_URL}/auth/callback/`, and receives:
    * `access_token`
    * `token_type`
@@ -135,7 +135,7 @@ const nextConfig = {
 
 ## 📜 Available NPM Scripts
 
-* **`npm run dev`**: Starts the Next.js development server on `http://localhost:3000/wids-2025`.
+* **`npm run dev`**: Starts the Next.js development server on `http://localhost:3000/WiDS`.
 * **`npm run build`**: Compiles the application for production deployment with type-checking and asset optimization.
 * **`npm run start`**: Starts the compiled production Next.js server.
 * **`npm run lint`**: Runs ESLint to check for code quality and syntax issues.
@@ -160,7 +160,7 @@ pm2 save
 
 ### 3. Nginx Reverse Proxy Configuration
 ```nginx
-location /wids-2025/ {
+location /WiDS/ {
     proxy_pass http://127.0.0.1:3000;
     proxy_http_version 1.1;
     proxy_set_header Upgrade $http_upgrade;

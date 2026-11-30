@@ -120,7 +120,7 @@ const PrioritySlotRow: React.FC<PrioritySlotRowProps> = ({
                 <div className="flex gap-3.5 items-start">
                   <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-lg overflow-hidden shrink-0 border border-pink-500/20 bg-black">
                     <Image
-                      src={`/wids-2025/images/projects/project_image_${project.id}.jpg`}
+                      src={`/WiDS/images/projects/project_image_${project.id}.jpg`}
                       alt={project.project_title}
                       fill
                       className="object-cover"

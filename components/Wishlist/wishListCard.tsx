@@ -30,7 +30,7 @@ const ProjectCard = ({ project, onRemove, applicationRank }: ProjectCardProps) =
   const [isWishlisted, setIsWishlisted] = useState<boolean>(is_wishlisted ?? false);
   const [loading, setLoading] = useState(false);
 
-  const safeSrc = `/wids-2025/images/projects/project_image_${project.id}.jpg`;
+  const safeSrc = `/WiDS/images/projects/project_image_${project.id}.jpg`;
 
   const tags = [project_type, difficulty, project_domain_1, project_domain_2].filter(
     (t) => t && t.trim().length > 0

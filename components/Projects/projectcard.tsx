@@ -24,7 +24,7 @@ const ProjectCard = ({ project }: { project: ProjectItem }) => {
 
   useEffect(() => setIsWishlisted(Boolean(is_wishlisted)), [is_wishlisted]);
 
-  const imgSrc = `/wids-2025/images/projects/project_image_${project.id}.jpg` || "/wids-2025/images/placeholder.png";
+  const imgSrc = `/WiDS/images/projects/project_image_${project.id}.jpg` || "/WiDS/images/placeholder.png";
 
 
   const handleWishlistToggle = async () => {

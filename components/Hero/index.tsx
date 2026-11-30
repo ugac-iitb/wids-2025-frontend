@@ -28,8 +28,8 @@ const Hero = () => {
             playsInline
             className="absolute inset-0 w-full h-full object-cover opacity-70 mix-blend-screen pointer-events-none filter saturate-150 contrast-125"
           >
-            <source src="/wids-2025/videos/aurora-pink.mp4" type="video/mp4" />
-            <source src="/wids-2025/videos/aurora.mp4" type="video/mp4" />
+            <source src="/WiDS/videos/aurora-pink.mp4" type="video/mp4" />
+            <source src="/WiDS/videos/aurora.mp4" type="video/mp4" />
           </video>
 
           {/* Vertical Dancing Aurora Curtains matching the uploaded pink/magenta palette */}

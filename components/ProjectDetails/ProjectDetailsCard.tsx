@@ -15,7 +15,7 @@ const ProjectDetailsCard = ({
   onWishlistToggle,
 }: ProjectDetailsCardProps) => {
   const isWishlisted = !!project.is_wishlisted;
-  const imgSrc = `/wids-2025/images/projects/project_image_${project.id}.jpg`;
+  const imgSrc = `/WiDS/images/projects/project_image_${project.id}.jpg`;
 
   const durationDisplay = project.duration_weeks
     ? String(project.duration_weeks).toLowerCase().includes("week")
