@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { API_URL, clientID, redirectURI, MENTOR_REGISTRATION_OPEN, PHASE } from "@/lib/constants";
+import { authEvents } from "@/app/utils/authEvent";
 
 const API = `${API_URL}`;
 import toast from "react-hot-toast";
@@ -65,6 +66,7 @@ const MentorPortal = () => {
   const [loading, setLoading] = useState(true);
   const [isRegistrationOpen, setIsRegistrationOpen] = useState<boolean>(MENTOR_REGISTRATION_OPEN);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isMentor, setIsMentor] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [isFinalSubmitted, setIsFinalSubmitted] = useState(false);
@@ -228,6 +230,7 @@ const MentorPortal = () => {
         const me = await fetchJSON(`${API}/api/me`);
         if (!me?.authenticated) {
           setIsLoggedIn(false);
+          setIsMentor(false);
           try {
             const cfg = await fetchJSON(`${API}/api/config`);
             if (cfg?.mentor_registration_open !== undefined) {
@@ -238,7 +241,19 @@ const MentorPortal = () => {
           return;
         }
 
+        if (me?.user) {
+          localStorage.setItem("user", JSON.stringify(me.user));
+          authEvents.trigger();
+        }
+
+        const mentorAllowed = Boolean(me?.user?.is_mentor || me?.user?.is_staff);
         setIsLoggedIn(true);
+        setIsMentor(mentorAllowed);
+
+        if (!mentorAllowed) {
+          setLoading(false);
+          return;
+        }
 
         const userLdap = me?.user?.email || "";
         if (userLdap) setLdapEmail(userLdap);
@@ -1107,7 +1122,96 @@ const MentorPortal = () => {
     );
   }
 
-  // Registration Closed Screen (for users who have not finalized a submission)
+  // Not Logged In Screen (Checked before everything so unauthorized visitors cannot view mentor portal state)
+  if (!isLoggedIn) {
+    return (
+      <div className="min-h-[75vh] flex items-center justify-center px-4 py-20 relative overflow-hidden">
+        <div className="absolute top-10 left-10 w-96 h-96 bg-pink-600/20 rounded-full blur-[140px] pointer-events-none" />
+        <div className="absolute bottom-10 right-10 w-96 h-96 bg-purple-600/20 rounded-full blur-[140px] pointer-events-none" />
+
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.5 }}
+          className="max-w-md w-full p-8 rounded-3xl border border-pink-500/20 bg-gradient-to-br from-[#180d2c]/90 to-[#0a0316]/95 backdrop-blur-xl shadow-2xl text-center space-y-6 relative z-10"
+        >
+          <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-pink-500/20 to-purple-500/20 border border-pink-500/30 flex items-center justify-center mx-auto text-pink-400">
+            <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+          </div>
+
+          <div className="space-y-2">
+            <h2 className="text-2xl font-bold text-white tracking-wide">
+              Mentor Portal
+            </h2>
+            <p className="text-sm text-gray-300 leading-relaxed">
+              This portal is accessible only to registered WiDS mentors. Please sign in with your IIT Bombay LDAP SSO account to verify your mentor status.
+            </p>
+          </div>
+
+          <a
+            href={authUrl}
+            className="block w-full py-3.5 px-6 rounded-full font-semibold text-white bg-gradient-to-r from-[#e16993] via-[#c2185b] to-[#7b1fa2] hover:from-[#f06292] hover:to-[#8e24aa] shadow-[0_0_25px_rgba(225,105,147,0.5)] border border-[#ffa6c9]/60 transition-transform duration-200 hover:scale-[1.03] active:scale-95 text-center"
+          >
+            Login with IITB SSO
+          </a>
+        </motion.div>
+      </div>
+    );
+  }
+
+  // Non-Mentor Access Restricted Screen
+  if (!isMentor) {
+    return (
+      <div className="min-h-[75vh] flex items-center justify-center px-4 py-20 relative overflow-hidden">
+        <div className="absolute top-10 left-10 w-96 h-96 bg-pink-600/20 rounded-full blur-[140px] pointer-events-none" />
+        <div className="absolute bottom-10 right-10 w-96 h-96 bg-purple-600/20 rounded-full blur-[140px] pointer-events-none" />
+
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.5 }}
+          className="max-w-lg w-full p-8 sm:p-10 rounded-3xl border border-red-500/30 bg-gradient-to-br from-[#1b1026]/90 to-[#0d0517]/95 backdrop-blur-xl shadow-2xl text-center space-y-6 relative z-10"
+        >
+          <div className="w-16 h-16 rounded-2xl bg-red-500/15 border border-red-500/30 flex items-center justify-center mx-auto text-red-400 shadow-[0_0_20px_rgba(239,68,68,0.25)]">
+            <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+          </div>
+
+          <div className="space-y-3">
+            <span className="px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-red-500/20 text-red-300 border border-red-400/30">
+              Mentors Only
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-wide">
+              Access Restricted
+            </h2>
+            <p className="text-sm sm:text-base text-gray-300 leading-relaxed">
+              You do not have mentor access for WiDS 2026. Only registered mentors can open the Mentor Portal.
+            </p>
+          </div>
+
+          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <button
+              onClick={() => router.push("/projects")}
+              className="w-full sm:w-auto py-3 px-6 rounded-full font-semibold text-white bg-gradient-to-r from-[#e16993] via-[#c2185b] to-[#7b1fa2] hover:from-[#f06292] hover:to-[#8e24aa] shadow-[0_0_20px_rgba(225,105,147,0.4)] border border-[#ffa6c9]/40 transition hover:scale-105 active:scale-95 text-sm cursor-pointer"
+            >
+              Explore Projects
+            </button>
+            <button
+              onClick={() => router.push("/")}
+              className="w-full sm:w-auto py-3 px-6 rounded-full font-semibold text-gray-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/15 transition text-sm cursor-pointer"
+            >
+              Return to Home
+            </button>
+          </div>
+        </motion.div>
+      </div>
+    );
+  }
+
+  // Registration Closed Screen (for mentors who have not finalized a submission)
   if (!isRegistrationOpen && !isFinalSubmitted) {
     return (
       <div className="min-h-[75vh] flex items-center justify-center px-4 py-20 relative overflow-hidden">
@@ -1148,54 +1252,7 @@ const MentorPortal = () => {
             >
               Return to Home
             </button>
-            {!isLoggedIn && (
-              <a
-                href={authUrl}
-                className="w-full sm:w-auto py-3 px-6 rounded-full font-semibold text-gray-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/15 transition text-sm text-center"
-              >
-                Sign in to check submitted application
-              </a>
-            )}
           </div>
-        </motion.div>
-      </div>
-    );
-  }
-
-  // Not Logged In Screen
-  if (!isLoggedIn) {
-    return (
-      <div className="min-h-[75vh] flex items-center justify-center px-4 py-20 relative overflow-hidden">
-        <div className="absolute top-10 left-10 w-96 h-96 bg-pink-600/20 rounded-full blur-[140px] pointer-events-none" />
-        <div className="absolute bottom-10 right-10 w-96 h-96 bg-purple-600/20 rounded-full blur-[140px] pointer-events-none" />
-
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.5 }}
-          className="max-w-md w-full p-8 rounded-3xl border border-pink-500/20 bg-gradient-to-br from-[#180d2c]/90 to-[#0a0316]/95 backdrop-blur-xl shadow-2xl text-center space-y-6 relative z-10"
-        >
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-pink-500/20 to-purple-500/20 border border-pink-500/30 flex items-center justify-center mx-auto text-pink-400">
-            <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-            </svg>
-          </div>
-
-          <div className="space-y-2">
-            <h2 className="text-2xl font-bold text-white tracking-wide">
-              Mentor Portal
-            </h2>
-            <p className="text-sm text-gray-300 leading-relaxed">
-              Please sign in using your IIT Bombay LDAP SSO account to access the mentor registration and project proposal portal.
-            </p>
-          </div>
-
-          <a
-            href={authUrl}
-            className="block w-full py-3.5 px-6 rounded-full font-semibold text-white bg-gradient-to-r from-[#e16993] via-[#c2185b] to-[#7b1fa2] hover:from-[#f06292] hover:to-[#8e24aa] shadow-[0_0_25px_rgba(225,105,147,0.5)] border border-[#ffa6c9]/60 transition-transform duration-200 hover:scale-[1.03] active:scale-95 text-center"
-          >
-            Login with IITB SSO
-          </a>
         </motion.div>
       </div>
     );

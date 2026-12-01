@@ -18,6 +18,25 @@ const useAuth = () => {
   useEffect(() => {
     const savedUser = localStorage.getItem("user");
     if (savedUser) setUser(JSON.parse(savedUser));
+
+    const token = localStorage.getItem("access_token");
+    if (token) {
+      fetch(`${API_URL}/api/me`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "ngrok-skip-browser-warning": "true",
+        },
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data?.authenticated && data?.user) {
+            localStorage.setItem("user", JSON.stringify(data.user));
+            setUser(data.user);
+            authEvents.trigger();
+          }
+        })
+        .catch(() => {});
+    }
   }, []);
 
   useEffect(() => {
@@ -96,9 +115,8 @@ const Header = () => {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  const isMenteePhase = PHASE === "mentee_registeration" || PHASE === "mentee_registration";
   const isUserApprovedMentor = isApprovedMentor(user);
-  const showMentorPortal = isMenteePhase ? isUserApprovedMentor : true;
+  const showMentorPortal = isUserApprovedMentor;
 
   useEffect(() => {
     const updateMentorMenu = () => {

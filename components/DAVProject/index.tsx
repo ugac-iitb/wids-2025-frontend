@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import toast from "react-hot-toast";
-import { ArrowRight, HeartOff, Sparkles } from "lucide-react";
+import { ArrowRight, HeartOff } from "lucide-react";
 import DavBanner from "./DavBanner";
 import {
   API_URL,
@@ -492,21 +492,7 @@ const DAVProjectPage = () => {
               </div>
 
               {/* Track Footer */}
-              <div className="mt-auto pt-4 border-t border-[rgba(190,160,255,0.18)] flex flex-wrap items-center justify-between gap-3">
-                {isBeginnerWishlisted ? (
-                  <Link
-                    href="/wishlist"
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#c5b3f3] hover:text-white underline underline-offset-4 transition"
-                  >
-                    <Sparkles size={14} />
-                    <span>Rank in Wishlist (Top 5 Preferences) →</span>
-                  </Link>
-                ) : (
-                  <span className="text-xs text-[#b3a9d6]">
-                    Counts as 1 of your 5 Wishlist preferences
-                  </span>
-                )}
-
+              <div className="mt-auto pt-4 border-t border-[rgba(190,160,255,0.18)] flex flex-wrap items-center justify-end gap-3">
                 <button
                   type="button"
                   disabled={togglingId === BEGINNER_PROJECT_ID}
@@ -708,21 +694,7 @@ const DAVProjectPage = () => {
               </div>
 
               {/* Track Footer */}
-              <div className="mt-auto pt-4 border-t border-[rgba(190,160,255,0.18)] flex flex-wrap items-center justify-between gap-3">
-                {isAdvancedWishlisted ? (
-                  <Link
-                    href="/wishlist"
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#f07bbd] hover:text-white underline underline-offset-4 transition"
-                  >
-                    <Sparkles size={14} />
-                    <span>Rank &amp; Write SOP in Wishlist →</span>
-                  </Link>
-                ) : (
-                  <span className="text-xs text-[#b3a9d6]">
-                    Counts as 1 of your 5 Wishlist preferences
-                  </span>
-                )}
-
+              <div className="mt-auto pt-4 border-t border-[rgba(190,160,255,0.18)] flex flex-wrap items-center justify-end gap-3">
                 <button
                   type="button"
                   disabled={togglingId === ADVANCED_PROJECT_ID}

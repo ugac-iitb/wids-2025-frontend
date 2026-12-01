@@ -14,8 +14,9 @@ export interface ProjectItem {
   project_description: string;
   difficulty: string;
   project_type: string;
-  duration_weeks: number;
-  weekly_hours: number;
+  duration_weeks: number | string;
+  weekly_hours: number | string;
+  weekly_time_commitment?: string | number | null;
   number_of_mentees: number | null;
   pre_requisites: string;
   project_image: string;

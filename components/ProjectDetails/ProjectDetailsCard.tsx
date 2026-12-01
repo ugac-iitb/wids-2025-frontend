@@ -28,6 +28,20 @@ const ProjectDetailsCard = ({
       : `${project.duration_weeks} Weeks`
     : "Flexible";
 
+  const formatWeeklyCommitment = (val?: string | number | null): string => {
+    if (val === null || val === undefined) return "Flexible";
+    const s = String(val).trim().replace(/\.+$/, "");
+    if (!s) return "Flexible";
+    const lower = s.toLowerCase();
+    if (lower.includes("week")) return s;
+    if (lower.includes("hour") || lower.includes("hr")) return `${s} / week`;
+    return `${s} hrs / week`;
+  };
+
+  const weeklyCommitmentDisplay = formatWeeklyCommitment(
+    project.weekly_time_commitment ?? project.weekly_hours
+  );
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 16 }}
@@ -95,20 +109,6 @@ const ProjectDetailsCard = ({
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#080214] via-transparent to-transparent opacity-60" />
             </div>
-
-            {project.project_image_drive_link && (
-              <div className="px-5 py-3 border-t border-pink-500/15 bg-[#0e0420]/90 flex items-center justify-between text-xs">
-                <span className="text-zinc-400">High-Resolution Asset Preview</span>
-                <a
-                  href={project.project_image_drive_link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-pink-300 hover:text-white transition font-medium underline"
-                >
-                  Open Drive Image →
-                </a>
-              </div>
-            )}
           </div>
 
           {/* Pre-Requisites & Requirements Card */}
@@ -239,13 +239,13 @@ const ProjectDetailsCard = ({
                 </div>
               </div>
 
-              {/* Stat 4: Domain */}
+              {/* Stat 4: Weekly Time Commitment */}
               <div className="rounded-2xl border border-pink-500/15 bg-black/30 p-3.5 space-y-1">
                 <div className="text-xs text-zinc-400 font-medium">
-                  Domain
+                  Weekly Commitment
                 </div>
-                <div className="font-bold text-sm text-pink-100 truncate">
-                  {project.project_domain_1 || "General"}
+                <div className="font-bold text-sm text-pink-100 leading-snug">
+                  {weeklyCommitmentDisplay}
                 </div>
               </div>
             </div>

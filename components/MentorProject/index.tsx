@@ -37,6 +37,7 @@ const MentorProject = ({ projectId }: MentorProjectPageProps) => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
+    const [isMentor, setIsMentor] = useState<boolean>(false);
     const [project, setProject] = useState<ProjectItem | null>(null);
     const router = useRouter();
 
@@ -46,12 +47,20 @@ const MentorProject = ({ projectId }: MentorProjectPageProps) => {
             const token = localStorage.getItem("access_token");
             if (!token) {
               setIsLoggedIn(false);
+              setIsMentor(false);
               throw new Error("Please log in to view projects.");
             }
     
             const me = await fetchJSON(`${API}/api/me`);
             if (!me?.authenticated) throw new Error("Session expired. Please log in again.");
             setIsLoggedIn(true);
+
+            const mentorAllowed = Boolean(me?.user?.is_mentor || me?.user?.is_staff);
+            setIsMentor(mentorAllowed);
+            if (!mentorAllowed) {
+              setLoading(false);
+              return;
+            }
     
             // Step 1️⃣ — Try mentor rankings API (if mentor already submitted)
             const prefData = await fetchJSON(
@@ -175,6 +184,32 @@ const MentorProject = ({ projectId }: MentorProjectPageProps) => {
               <p className="text-gray-300 mb-6">
                 Please log in to view and manage your mentee preferences.
               </p>
+            </motion.div>
+          </section>
+        );
+      }
+
+      if (!isMentor) {
+        return (
+          <section className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-b from-[#1A141C] via-red-900/10 to-[#1A141C] text-center px-6">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6 }}
+              className="p-8 rounded-2xl border border-red-500/30 bg-white/5 backdrop-blur-md max-w-md shadow-lg space-y-4"
+            >
+              <h2 className="text-3xl font-semibold bg-gradient-to-r from-red-400 to-pink-500 bg-clip-text text-transparent">
+                Mentors Only
+              </h2>
+              <p className="text-gray-300">
+                This page is restricted to registered WiDS mentors only.
+              </p>
+              <button
+                onClick={() => router.push("/projects")}
+                className="px-6 py-2.5 rounded-full bg-gradient-to-r from-pink-500 to-purple-600 text-white font-semibold text-sm hover:brightness-110 transition"
+              >
+                Explore Projects
+              </button>
             </motion.div>
           </section>
         );
