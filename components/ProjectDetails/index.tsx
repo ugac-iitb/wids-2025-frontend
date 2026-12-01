@@ -76,6 +76,14 @@ const ProjectDetailsPage = ({ projectId }: ProjectDetailsPageProps) => {
   }
 
   useEffect(() => {
+    if (projectId === "109") {
+      router.replace("/DAV-project#beginner");
+      return;
+    }
+    if (projectId === "110") {
+      router.replace("/DAV-project#advanced");
+      return;
+    }
     (async () => {
       const token = localStorage.getItem("access_token");
       if (!token) {
@@ -112,17 +120,17 @@ const ProjectDetailsPage = ({ projectId }: ProjectDetailsPageProps) => {
         setLoading(false);
       }
     })();
-  }, [projectId]);
+  }, [projectId, router]);
 
   const handleWishlistToggle = async () => {
     if (!project) return;
     if (!MENTEE_REGISTRATION_OPEN) {
-      alert("Mentee registrations / basket selection are not currently open.");
+      alert("Mentee registrations / wishlist selection are not currently open.");
       return;
     }
     const token = localStorage.getItem("access_token");
     if (!token) {
-      alert("Please log in with IITB SSO to add a project to your basket.");
+      alert("Please log in with IITB SSO to add a project to your wishlist.");
       return;
     }
 

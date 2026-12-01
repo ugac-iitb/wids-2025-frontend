@@ -2,10 +2,13 @@
 import React, { useEffect, useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import ProjectCard from "./projectcard";
+import DavBanner from "@/components/DAVProject/DavBanner";
 import { ProjectItem } from "@/types/projectitem";
 import { API_URL, clientID, redirectURI } from "@/lib/constants";
 import { apiErrorMessage } from "@/lib/apiError";
 import { Search } from "lucide-react";
+
+const DAV_PROJECT_IDS = new Set([109, 110]);
 
 const API = `${API_URL}`;
 
@@ -78,14 +81,18 @@ const Project = () => {
     })();
   }, []);
 
+  const regularProjects = useMemo(() => {
+    return projects.filter((p) => !DAV_PROJECT_IDS.has(p.id));
+  }, [projects]);
+
   const domainOptions = useMemo(() => {
     const set = new Set<string>();
-    projects.forEach((p) => {
+    regularProjects.forEach((p) => {
       if (p.project_domain_1) set.add(p.project_domain_1);
       if (p.project_domain_2) set.add(p.project_domain_2);
     });
     return ["All", ...Array.from(set).sort((a, b) => a.localeCompare(b))];
-  }, [projects]);
+  }, [regularProjects]);
 
   const typeOptions = useMemo(() => {
     return ["All", "Collaborative Project", "Guided Project"];
@@ -107,7 +114,7 @@ const Project = () => {
       return true;
     };
 
-    return projects.filter((p) => {
+    return regularProjects.filter((p) => {
       const matchesDomain =
         selectedDomain === "All" ||
         p.project_domain_1 === selectedDomain ||
@@ -125,7 +132,7 @@ const Project = () => {
 
       return matchesDomain && matchesSearch && matchesTypeFn(p);
     });
-  }, [projects, selectedDomain, selectedType, searchQuery]);
+  }, [regularProjects, selectedDomain, selectedType, searchQuery]);
 
   const clearFilters = () => {
     setSelectedDomain("All");
@@ -251,6 +258,16 @@ const Project = () => {
           </p>
         </motion.div>
 
+        {/* DAV WiDS Featured Project Card */}
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.1 }}
+          className="mt-8"
+        >
+          <DavBanner variant="card" />
+        </motion.div>
+
         {/* Search & Filters */}
         <div className="mt-8 flex flex-col gap-4 items-center w-full max-w-3xl mx-auto">
           {/* Search Bar for Project Title & Mentor Name */}
@@ -327,7 +344,7 @@ const Project = () => {
         >
           {filteredProjects.length === 0 ? (
             <p className="text-gray-300 text-center col-span-full text-base sm:text-lg py-8">
-              {projects.length === 0
+              {regularProjects.length === 0
                 ? "Mentee registrations for projects will begin from 27th November"
                 : "No projects match your filters."}
             </p>

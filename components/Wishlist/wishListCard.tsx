@@ -177,7 +177,7 @@ const ProjectCard = ({ project, onRemove, applicationRank }: ProjectCardProps) =
                     size={16}
                     className="text-pink-300 transition-transform group-hover:scale-110"
                   />
-                  {loading ? "Updating..." : "Remove from basket"}
+                  {loading ? "Updating..." : "Remove from Wishlist"}
                 </>
               ) : (
                 <>
@@ -185,7 +185,7 @@ const ProjectCard = ({ project, onRemove, applicationRank }: ProjectCardProps) =
                     size={16}
                     className="text-cyan-300 transition-transform group-hover:scale-110"
                   />
-                  {loading ? "Updating..." : "Add project to basket"}
+                  {loading ? "Updating..." : "Add to Wishlist"}
                 </>
               )}
             </button>

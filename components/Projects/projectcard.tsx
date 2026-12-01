@@ -33,14 +33,14 @@ const ProjectCard = ({ project }: { project: ProjectItem }) => {
   const handleWishlistToggle = async () => {
     if (loading) return;
     if (!MENTEE_REGISTRATION_OPEN) {
-      alert("Mentee registrations / basket selection are not currently open.");
+      alert("Mentee registrations / wishlist selection are not currently open.");
       return;
     }
     setLoading(true);
 
     const token = localStorage.getItem("access_token");
     if (!token) {
-      alert("Please log in with IITB SSO to add a project to your basket.");
+      alert("Please log in with IITB SSO to add a project to your wishlist.");
       setLoading(false);
       return;
     }
@@ -135,7 +135,7 @@ const ProjectCard = ({ project }: { project: ProjectItem }) => {
                     size={16}
                     className="text-pink-300 transition-transform group-hover:scale-110"
                   />
-                  {loading ? "Updating..." : "Remove from basket"}
+                  {loading ? "Updating..." : "Remove from Wishlist"}
                 </>
               ) : (
                 <>
@@ -143,7 +143,7 @@ const ProjectCard = ({ project }: { project: ProjectItem }) => {
                     size={16}
                     className="text-purple-300 transition-transform group-hover:scale-110"
                   />
-                  {loading ? "Updating..." : "Add project to basket"}
+                  {loading ? "Updating..." : "Add to Wishlist"}
                 </>
               )}
             </button>

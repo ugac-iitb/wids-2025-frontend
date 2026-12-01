@@ -70,7 +70,7 @@ const SubmissionList = () => {
       return;
     }
     if (projects.length === 0) {
-      alert("Your basket is empty. Add projects before applying.");
+      alert("Your wishlist is empty. Add projects before applying.");
       return;
     }
     if (projects.some((project) => !project.sop?.trim())) {
@@ -105,7 +105,7 @@ const SubmissionList = () => {
 
   if (error) return <div className="min-h-screen px-6 py-32 text-center text-red-300">{error}</div>;
 
-  if (projects.length === 0) return <div className="min-h-screen px-6 py-32 text-center text-gray-400">Your basket is empty. Add projects before preparing an application.</div>;
+  if (projects.length === 0) return <div className="min-h-screen px-6 py-32 text-center text-gray-400">Your wishlist is empty. Add projects before preparing an application.</div>;
 
   if (submitted) {
     return (
@@ -142,7 +142,7 @@ const SubmissionList = () => {
       <div className="mx-auto max-w-c-1315 px-4 md:px-8">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="text-center">
           <h1 className="mb-4 bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-4xl font-bold text-transparent md:text-5xl">Your WiDS Application</h1>
-          <p className="text-gray-300">These are the first five projects in your basket. Write a separate SOP for each, then drag the cards to set your priority order.</p>
+          <p className="text-gray-300">These are the first five projects in your wishlist. Write a separate SOP for each, then drag the cards to set your priority order.</p>
         </motion.div>
 
         <Reorder.Group axis="y" values={projects} onReorder={setProjects} className="mx-auto mt-10 flex max-w-5xl flex-col gap-8">

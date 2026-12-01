@@ -112,7 +112,7 @@ const Hero = () => {
                   Mentee registrations are now open!
                 </p>
                 <p className="text-sm sm:text-base text-pink-200/90 font-medium tracking-wide">
-                  Explore available projects, add your top preferences to your basket, and submit your application.
+                  Explore available projects, add your top preferences to your wishlist, and submit your application.
                 </p>
                 <div className="pt-2">
                   <button
