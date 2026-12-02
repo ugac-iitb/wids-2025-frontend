@@ -14,6 +14,7 @@ import {
   MENTEE_REGISTRATION_OPEN,
 } from "@/lib/constants";
 import { apiErrorMessage } from "@/lib/apiError";
+import { toggleWishlistProject } from "@/lib/wishlist";
 
 const API = API_URL.replace(/\/+$/, "");
 
@@ -170,30 +171,7 @@ const DAVProjectPage = () => {
 
     setTogglingId(projectId);
     try {
-      const url = `${API}/api/project/${projectId}/wishlist`;
-      const res = await fetch(url, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-          "ngrok-skip-browser-warning": "true",
-        },
-      });
-
-      const text = await res.text();
-      if (!res.ok) {
-        let errMessage = apiErrorMessage(res.status, text, url);
-        try {
-          const parsed = JSON.parse(text);
-          if (parsed?.error === "application_locked") {
-            errMessage =
-              "Your final application has already been submitted and locked.";
-          }
-        } catch {}
-        throw new Error(errMessage);
-      }
-
-      const data = JSON.parse(text);
+      const data = await toggleWishlistProject(projectId, token, "toggle");
       const nextState = Boolean(data.is_wishlisted);
       setWishlistedState((prev) => ({
         ...prev,

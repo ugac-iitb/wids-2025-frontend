@@ -6,6 +6,7 @@ import { ProjectItem } from "@/types/projectitem";
 import { useRouter } from "next/navigation";
 import { API_URL, clientID, redirectURI, MENTEE_REGISTRATION_OPEN } from "@/lib/constants";
 import { apiErrorMessage } from "@/lib/apiError";
+import { toggleWishlistProject } from "@/lib/wishlist";
 
 type ProjectDetailsPageProps = {
   projectId: string;
@@ -135,20 +136,7 @@ const ProjectDetailsPage = ({ projectId }: ProjectDetailsPageProps) => {
     }
 
     try {
-      const res = await fetch(`${API}/api/project/${project.id}/wishlist`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-          "ngrok-skip-browser-warning": "true",
-        },
-      });
-
-      if (!res.ok) {
-        const details = await res.text();
-        throw new Error(apiErrorMessage(res.status, details, `${API}/api/project/${project.id}/wishlist`));
-      }
-      const result = await res.json();
+      const result = await toggleWishlistProject(project.id, token, "toggle");
 
       // ✅ Update state to reflect new wishlist status
       setProject((prev) => (prev ? { ...prev, is_wishlisted: result.is_wishlisted } : prev));

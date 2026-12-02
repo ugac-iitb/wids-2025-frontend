@@ -7,6 +7,7 @@ import { useState, useEffect } from "react";
 import { Heart, HeartOff } from "lucide-react";
 import { API_URL } from "@/lib/constants";
 import { apiErrorMessage } from "@/lib/apiError";
+import { toggleWishlistProject } from "@/lib/wishlist";
 import { getProjectImageUrl } from "@/lib/image";
 
 const API = `${API_URL}`;
@@ -52,23 +53,7 @@ const ProjectCard = ({ project, onRemove, applicationRank }: ProjectCardProps) =
     }
 
     try {
-      const url = `${API}/api/project/${id}/wishlist`;
-
-      const response = await fetch(url, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error("Wishlist API error:", errorText);
-        throw new Error(apiErrorMessage(response.status, errorText, url));
-      }
-
-      const data = await response.json();
+      const data = await toggleWishlistProject(id, token, "toggle");
 
       // ✅ Backend returns the new state — use that
       const newState = Boolean(data.is_wishlisted);

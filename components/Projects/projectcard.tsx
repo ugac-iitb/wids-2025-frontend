@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { Heart, HeartOff } from "lucide-react";
 import { API_URL, MENTEE_REGISTRATION_OPEN } from "@/lib/constants";
 import { apiErrorMessage } from "@/lib/apiError";
+import { toggleWishlistProject } from "@/lib/wishlist";
 import { getProjectImageUrl } from "@/lib/image";
 
 const API = `${API_URL}`;
@@ -46,24 +47,7 @@ const ProjectCard = ({ project }: { project: ProjectItem }) => {
     }
 
     try {
-      const url = `${API}/api/project/${id}/wishlist`;
-
-      const response = await fetch(url, {
-        method: "POST", // ✅ only POST toggles wishlist
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-          "ngrok-skip-browser-warning": "true",
-        },
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error("Wishlist API error:", errorText);
-        throw new Error(apiErrorMessage(response.status, errorText, url));
-      }
-
-      const data = await response.json();
+      const data = await toggleWishlistProject(id, token, "toggle");
       setIsWishlisted(Boolean(data.is_wishlisted));
     } catch (error) {
       console.error("Failed to update wishlist:", error);

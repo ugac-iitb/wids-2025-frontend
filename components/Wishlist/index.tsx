@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ProjectItem } from "@/types/projectitem";
 import { API_URL, clientID, redirectURI, MENTEE_REGISTRATION_OPEN } from "@/lib/constants";
 import { apiErrorMessage } from "@/lib/apiError";
+import { toggleWishlistProject } from "@/lib/wishlist";
 import WishlistProjectCard from "./WishlistProjectCard";
 import PrioritySlotRow from "./PrioritySlotRow";
 import {
@@ -554,9 +555,8 @@ const Wishlist = () => {
   // Remove project completely from Wishlist
   const handleRemoveFromWishlist = async (projectId: number) => {
     try {
-      await fetchJSON(`${API}/api/project/${projectId}/wishlist`, {
-        method: "DELETE",
-      });
+      const token = localStorage.getItem("access_token") ?? "";
+      await toggleWishlistProject(projectId, token, "remove");
       // Remove from wishlist
       setWishlist((prev) => {
         const updated = prev.filter((p) => p.id !== projectId);
