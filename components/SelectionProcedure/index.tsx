@@ -11,15 +11,15 @@ const SelectionProcedure = () => {
       number: "01",
       title: "Application for Projects",
       description: "Please fill in your general motivation to apply and your previous work experience in the application form.",
-      deadline: "30th November ‘26",
+      deadline: "5th December ‘26",
       delay: 0.2,
     },
     {
       icon: <MdOutlineAssignment className="w-8 h-8" />,
       number: "02",
-      title: "SOP shortlisting by WiDS team",
+      title: "SOP shortlisting by Project Mentors",
       description: "This will help the mentors of WiDS gauge whether a student is really driven and will see the project through. Only one project will be allocated per student.",
-      deadline: "3rd December ‘26",
+      deadline: "7th December ‘26",
       delay: 0.4,
     },
     {
@@ -27,7 +27,7 @@ const SelectionProcedure = () => {
       number: "03",
       title: "Mentor Allocation and Project Kick-off",
       description: "Mentors will guide the mentees on material to refer and a tentative action plan. Mentor feedback forms will be released towards the end of December.",
-      deadline: "1st Week of December ‘26",
+      deadline: "8th December ‘26",
       delay: 0.6,
     },
   ];
