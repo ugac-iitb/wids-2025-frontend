@@ -5,16 +5,13 @@ import SubmissionCard from "./submissionCard";
 import { ProjectItem } from "@/types/projectitem";
 import { API_URL, MENTEE_REGISTRATION_OPEN } from "@/lib/constants";
 import { apiErrorMessage } from "@/lib/apiError";
+import { buildApiHeaders, submitPreferences } from "@/lib/preferences";
 
 const API = `${API_URL}`;
 
 async function fetchJSON(url: string, opts: RequestInit = {}) {
   const token = localStorage.getItem("access_token") ?? "";
-  const headers: HeadersInit = {
-    Authorization: `Bearer ${token}`,
-    "ngrok-skip-browser-warning": "true",
-    ...(opts.headers || {}),
-  };
+  const headers = buildApiHeaders(token, opts.headers);
   const res = await fetch(url, { ...opts, headers });
   const text = await res.text();
   if (!res.ok) throw new Error(apiErrorMessage(res.status, text, url));
@@ -81,13 +78,11 @@ const SubmissionList = () => {
 
     setSubmitting(true);
     try {
-      await fetchJSON(`${API}/api/project/preferences/submit`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          preferences: projects.map((project) => ({ project_id: project.id, sop: project.sop })),
-        }),
-      });
+      const token = localStorage.getItem("access_token") ?? "";
+      await submitPreferences(
+        token,
+        projects.map((project) => ({ project_id: project.id, sop: project.sop }))
+      );
       setSubmitted(true);
     } catch (err: any) {
       console.error("Application submission failed:", err);
