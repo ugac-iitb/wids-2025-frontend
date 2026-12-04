@@ -951,6 +951,19 @@ const Wishlist = () => {
                 </>
               )}
             </motion.button>
+
+            <p className="mt-4 text-xs sm:text-sm text-amber-200/90 max-w-xl">
+              If you encounter error 405 alert, please connect to the IITB VPN and try again. Refer to the{" "}
+              <a
+                href="https://www.cc.iitb.ac.in/page/services-vpnssh"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline text-pink-300 hover:text-pink-200 font-medium"
+              >
+                IITB VPN setup guide
+              </a>
+              .
+            </p>
           </div>
         </div>
       </div>
