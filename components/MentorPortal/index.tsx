@@ -3,8 +3,9 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { API_URL, clientID, redirectURI, MENTOR_REGISTRATION_OPEN, PHASE } from "@/lib/constants";
+import { API_URL, clientID, redirectURI, MENTOR_REGISTRATION_OPEN, MENTOR_SOP_RANKING, PHASE } from "@/lib/constants";
 import { authEvents } from "@/app/utils/authEvent";
+import SopRanking from "./SopRanking";
 
 const API = `${API_URL}`;
 import toast from "react-hot-toast";
@@ -65,6 +66,7 @@ const MentorPortal = () => {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [isRegistrationOpen, setIsRegistrationOpen] = useState<boolean>(MENTOR_REGISTRATION_OPEN);
+  const [isSopRanking, setIsSopRanking] = useState<boolean>(MENTOR_SOP_RANKING);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isMentor, setIsMentor] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -219,8 +221,9 @@ const MentorPortal = () => {
           setIsLoggedIn(false);
           try {
             const cfg = await fetchJSON(`${API}/api/config`);
+            setIsSopRanking(Boolean(cfg?.mentor_sop_ranking ?? MENTOR_SOP_RANKING));
             if (cfg?.mentor_registration_open !== undefined) {
-              setIsRegistrationOpen(Boolean(cfg.mentor_registration_open));
+              setIsRegistrationOpen(Boolean(cfg.mentor_portal_open ?? cfg.mentor_registration_open));
             }
           } catch {}
           setLoading(false);
@@ -233,8 +236,9 @@ const MentorPortal = () => {
           setIsMentor(false);
           try {
             const cfg = await fetchJSON(`${API}/api/config`);
+            setIsSopRanking(Boolean(cfg?.mentor_sop_ranking ?? MENTOR_SOP_RANKING));
             if (cfg?.mentor_registration_open !== undefined) {
-              setIsRegistrationOpen(Boolean(cfg.mentor_registration_open));
+              setIsRegistrationOpen(Boolean(cfg.mentor_portal_open ?? cfg.mentor_registration_open));
             }
           } catch {}
           setLoading(false);
@@ -246,7 +250,7 @@ const MentorPortal = () => {
           authEvents.trigger();
         }
 
-        const mentorAllowed = Boolean(me?.user?.is_mentor || me?.user?.is_staff);
+        const mentorAllowed = Boolean(me?.user?.is_mentor || me?.user?.is_staff || me?.user?.is_superuser);
         setIsLoggedIn(true);
         setIsMentor(mentorAllowed);
 
@@ -263,8 +267,10 @@ const MentorPortal = () => {
         // Fetch saved status / cloud draft from Backend
         try {
           const statusRes = await fetchJSON(`${API}/api/mentor/registration-status`);
+          const sopRanking = Boolean(statusRes?.mentor_sop_ranking ?? MENTOR_SOP_RANKING);
+          setIsSopRanking(sopRanking);
           if (statusRes?.mentor_registration_open !== undefined) {
-            setIsRegistrationOpen(Boolean(statusRes.mentor_registration_open));
+            setIsRegistrationOpen(Boolean(statusRes.mentor_portal_open ?? statusRes.mentor_registration_open));
           }
           if (statusRes?.submitted && statusRes?.data) {
             const data = statusRes.data;
@@ -1256,6 +1262,10 @@ const MentorPortal = () => {
         </motion.div>
       </div>
     );
+  }
+
+  if (isSopRanking) {
+    return <SopRanking />;
   }
 
   return (

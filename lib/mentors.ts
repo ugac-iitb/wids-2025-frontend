@@ -4,5 +4,5 @@
  */
 export const isApprovedMentor = (user: any): boolean => {
   if (!user) return false;
-  return Boolean(user.is_mentor || user.is_staff);
+  return Boolean(user.is_mentor || user.is_staff || user.is_superuser);
 };

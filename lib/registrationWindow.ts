@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { API_URL, MENTEE_REGISTRATION_OPEN } from "./constants";
+import { API_URL, MENTEE_REGISTRATION_OPEN, MENTOR_SOP_RANKING } from "./constants";
 
 export const DEADLINE_DATE_ENV =
   process.env.NEXT_PUBLIC_DATE || process.env.DATE || "05,12,2026";
@@ -121,7 +121,7 @@ export function getRegistrationWindowState(
 export function useRegistrationWindow(): RegistrationWindowState {
   const [nowMs, setNowMs] = useState<number | null>(null);
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
-  const [serverOpen, setServerOpen] = useState<boolean>(Boolean(MENTEE_REGISTRATION_OPEN));
+  const [serverOpen, setServerOpen] = useState<boolean>(Boolean(MENTEE_REGISTRATION_OPEN && !MENTOR_SOP_RANKING));
   const [deadlineMs, setDeadlineMs] = useState<number>(DEFAULT_DEADLINE_MS);
   const [timerStartMs, setTimerStartMs] = useState<number>(DEFAULT_TIMER_START_MS);
 
@@ -139,7 +139,7 @@ export function useRegistrationWindow(): RegistrationWindowState {
         .then((data) => {
           if (!active || !data) return;
           if (typeof data.mentee_registration_open === "boolean") {
-            setServerOpen(Boolean(MENTEE_REGISTRATION_OPEN) && data.mentee_registration_open);
+            setServerOpen(Boolean(MENTEE_REGISTRATION_OPEN) && !data.mentor_sop_ranking && data.mentee_registration_open);
           }
           if (data.mentee_registration_deadline) {
             const parsedDeadline = Date.parse(data.mentee_registration_deadline);
@@ -174,8 +174,8 @@ export function useRegistrationWindow(): RegistrationWindowState {
 
   if (nowMs === null) {
     return {
-      isOpen: Boolean(MENTEE_REGISTRATION_OPEN),
-      isClosed: !MENTEE_REGISTRATION_OPEN,
+      isOpen: Boolean(MENTEE_REGISTRATION_OPEN && !MENTOR_SOP_RANKING),
+      isClosed: !MENTEE_REGISTRATION_OPEN || MENTOR_SOP_RANKING,
       isTimerActive: false,
       remainingMs: 0,
       formattedRemaining: "00:00",

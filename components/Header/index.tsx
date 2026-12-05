@@ -127,7 +127,7 @@ const Header = () => {
       if (storedUser) {
         try {
           const userObj = JSON.parse(storedUser);
-          isMentorFlag = Boolean(userObj.is_mentor);
+          isMentorFlag = Boolean(userObj.is_mentor || userObj.is_staff || userObj.is_superuser);
           setIsMentor(isMentorFlag);
         } catch (err) {
           console.error("Invalid user JSON in localStorage");
