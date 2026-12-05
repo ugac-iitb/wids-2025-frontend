@@ -3,9 +3,17 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Reorder, motion } from "framer-motion";
 import SubmissionCard from "./submissionCard";
 import { ProjectItem } from "@/types/projectitem";
-import { API_URL, MENTEE_REGISTRATION_OPEN } from "@/lib/constants";
+import { API_URL } from "@/lib/constants";
 import { apiErrorMessage } from "@/lib/apiError";
 import { buildApiHeaders, submitPreferences } from "@/lib/preferences";
+import {
+  REGISTRATION_CLOSED_MESSAGE,
+  useRegistrationWindow,
+} from "@/lib/registrationWindow";
+import {
+  RegistrationClosedNotice,
+  RegistrationCountdownBanner,
+} from "@/components/Wishlist/RegistrationStatusNotice";
 
 const API = `${API_URL}`;
 
@@ -25,6 +33,7 @@ const SubmissionList = () => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const regWindow = useRegistrationWindow();
 
   useEffect(() => {
     (async () => {
@@ -62,8 +71,8 @@ const SubmissionList = () => {
 
   const handleSubmit = useCallback(async () => {
     if (submitted || submitting) return;
-    if (!MENTEE_REGISTRATION_OPEN) {
-      alert("Mentee registrations are currently closed.");
+    if (regWindow.isClosed) {
+      alert(REGISTRATION_CLOSED_MESSAGE);
       return;
     }
     if (projects.length === 0) {
@@ -92,7 +101,7 @@ const SubmissionList = () => {
     } finally {
       setSubmitting(false);
     }
-  }, [projects, submitted, submitting]);
+  }, [projects, regWindow.isClosed, submitted, submitting]);
 
   if (loading) return <div className="flex min-h-screen items-center justify-center text-gray-400">Loading your application…</div>;
 
@@ -132,9 +141,21 @@ const SubmissionList = () => {
     );
   }
 
+  if (regWindow.isClosed) {
+    return <RegistrationClosedNotice />;
+  }
+
   return (
     <section className="min-h-screen bg-gradient-to-b from-[#090514] via-purple-900/10 to-[#090514] px-4 pb-16 pt-20 text-[#f1e8f8]">
       <div className="mx-auto max-w-c-1315 px-4 md:px-8">
+        {regWindow.isTimerActive && (
+          <div className="mb-8 pt-6">
+            <RegistrationCountdownBanner
+              formattedRemaining={regWindow.formattedRemaining}
+              deadlineLabel={regWindow.deadlineLabel}
+            />
+          </div>
+        )}
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="text-center">
           <h1 className="mb-4 bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-4xl font-bold text-transparent md:text-5xl">Your WiDS Application</h1>
           <p className="text-gray-300">These are the first five projects in your wishlist. Write a separate SOP for each, then drag the cards to set your priority order.</p>

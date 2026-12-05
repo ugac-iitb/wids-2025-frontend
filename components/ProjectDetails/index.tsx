@@ -4,7 +4,8 @@ import React, { useEffect, useState } from "react";
 import ProjectDetailsCard from "./ProjectDetailsCard";
 import { ProjectItem } from "@/types/projectitem";
 import { useRouter } from "next/navigation";
-import { API_URL, clientID, redirectURI, MENTEE_REGISTRATION_OPEN } from "@/lib/constants";
+import { API_URL, clientID, redirectURI } from "@/lib/constants";
+import { getRegistrationWindowState, REGISTRATION_CLOSED_MESSAGE } from "@/lib/registrationWindow";
 import { apiErrorMessage } from "@/lib/apiError";
 import { toggleWishlistProject } from "@/lib/wishlist";
 
@@ -125,8 +126,8 @@ const ProjectDetailsPage = ({ projectId }: ProjectDetailsPageProps) => {
 
   const handleWishlistToggle = async () => {
     if (!project) return;
-    if (!MENTEE_REGISTRATION_OPEN) {
-      alert("Mentee registrations / wishlist selection are not currently open.");
+    if (getRegistrationWindowState().isClosed) {
+      alert(REGISTRATION_CLOSED_MESSAGE);
       return;
     }
     const token = localStorage.getItem("access_token");

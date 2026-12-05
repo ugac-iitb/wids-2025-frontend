@@ -6,12 +6,9 @@ import Link from "next/link";
 import { ProjectItem } from "@/types/projectitem";
 import { useEffect, useState } from "react";
 import { Heart, HeartOff } from "lucide-react";
-import { API_URL, MENTEE_REGISTRATION_OPEN } from "@/lib/constants";
-import { apiErrorMessage } from "@/lib/apiError";
+import { getRegistrationWindowState, REGISTRATION_CLOSED_MESSAGE } from "@/lib/registrationWindow";
 import { toggleWishlistProject } from "@/lib/wishlist";
 import { getProjectImageUrl } from "@/lib/image";
-
-const API = `${API_URL}`;
 
 const ProjectCard = ({ project }: { project: ProjectItem }) => {
   const {
@@ -33,8 +30,8 @@ const ProjectCard = ({ project }: { project: ProjectItem }) => {
 
   const handleWishlistToggle = async () => {
     if (loading) return;
-    if (!MENTEE_REGISTRATION_OPEN) {
-      alert("Mentee registrations / wishlist selection are not currently open.");
+    if (getRegistrationWindowState().isClosed) {
+      alert(REGISTRATION_CLOSED_MESSAGE);
       return;
     }
     setLoading(true);

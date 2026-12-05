@@ -3,10 +3,18 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ProjectItem } from "@/types/projectitem";
-import { API_URL, clientID, redirectURI, MENTEE_REGISTRATION_OPEN } from "@/lib/constants";
+import { API_URL, clientID, redirectURI } from "@/lib/constants";
 import { apiErrorMessage } from "@/lib/apiError";
 import { toggleWishlistProject } from "@/lib/wishlist";
 import { buildApiHeaders, submitPreferences } from "@/lib/preferences";
+import {
+  REGISTRATION_CLOSED_MESSAGE,
+  useRegistrationWindow,
+} from "@/lib/registrationWindow";
+import {
+  RegistrationClosedNotice,
+  RegistrationCountdownBanner,
+} from "./RegistrationStatusNotice";
 import WishlistProjectCard from "./WishlistProjectCard";
 import PrioritySlotRow from "./PrioritySlotRow";
 import {
@@ -71,9 +79,23 @@ const Wishlist = () => {
   // Swap state: stores the projectId of the card currently selected for swap
   const [swappingProjectId, setSwappingProjectId] = useState<number | null>(null);
 
+  const regWindow = useRegistrationWindow();
+
   // Debounced timers for backend saves
   const sopSaveTimeouts = useRef<Record<number, NodeJS.Timeout>>({});
   const orderSaveTimeout = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    if (regWindow.isClosed && !submitted) {
+      setShowConfirmModal(false);
+      Object.values(sopSaveTimeouts.current).forEach((timer) => clearTimeout(timer));
+      sopSaveTimeouts.current = {};
+      if (orderSaveTimeout.current) {
+        clearTimeout(orderSaveTimeout.current);
+        orderSaveTimeout.current = null;
+      }
+    }
+  }, [regWindow.isClosed, submitted]);
 
   // 1. Initial Load: Fetch from backend and restore preference order and draft SOPs
   useEffect(() => {
@@ -147,6 +169,7 @@ const Wishlist = () => {
 
   // Save SOP to backend draft and localStorage
   const saveSopToBackend = useCallback((projectId: number, sopText: string) => {
+    if (regWindow.isClosed) return;
     try {
       const stored = JSON.parse(localStorage.getItem("wids_draft_sops") || "{}");
       stored[projectId] = sopText;
@@ -171,6 +194,7 @@ const Wishlist = () => {
 
   // Save preference order to backend and localStorage
   const saveOrderToBackend = useCallback((projectIds: number[]) => {
+    if (regWindow.isClosed) return;
     try {
       localStorage.setItem("wids_wishlist_order", JSON.stringify(projectIds));
     } catch {}
@@ -551,6 +575,10 @@ const Wishlist = () => {
 
   // Remove project completely from Wishlist
   const handleRemoveFromWishlist = async (projectId: number) => {
+    if (regWindow.isClosed) {
+      alert(REGISTRATION_CLOSED_MESSAGE);
+      return;
+    }
     try {
       const token = localStorage.getItem("access_token") ?? "";
       await toggleWishlistProject(projectId, token, "remove");
@@ -578,8 +606,8 @@ const Wishlist = () => {
 
   // Final Application Submission - Step 1: Pre-validation & opening confirmation modal
   const handleInitiateSubmit = () => {
-    if (!MENTEE_REGISTRATION_OPEN) {
-      alert("Mentee registrations / preference submission are not currently open.");
+    if (regWindow.isClosed) {
+      alert(REGISTRATION_CLOSED_MESSAGE);
       return;
     }
 
@@ -620,6 +648,10 @@ const Wishlist = () => {
   // Final Application Submission - Step 2: Executing confirmed final submit
   const handleConfirmSubmit = async () => {
     setShowConfirmModal(false);
+    if (regWindow.isClosed) {
+      alert(REGISTRATION_CLOSED_MESSAGE);
+      return;
+    }
     setSubmitting(true);
     setError(null);
 
@@ -757,10 +789,23 @@ const Wishlist = () => {
     );
   }
 
+  if (regWindow.isClosed) {
+    return <RegistrationClosedNotice />;
+  }
+
   // Active Wishlist + SOP View
   return (
     <section className="min-h-screen bg-gradient-to-b from-[#090514] via-[#140828] to-[#070210] px-4 pb-20 pt-28 text-[#f1e8f8] md:px-8">
       <div className="mx-auto max-w-7xl">
+        {regWindow.isTimerActive && (
+          <div className="mb-8">
+            <RegistrationCountdownBanner
+              formattedRemaining={regWindow.formattedRemaining}
+              deadlineLabel={regWindow.deadlineLabel}
+            />
+          </div>
+        )}
+
         {/* Header */}
         <div className="text-center max-w-3xl mx-auto mb-10">
           <h1 className="mb-3 bg-gradient-to-r from-pink-400 via-fuchsia-400 to-purple-400 bg-clip-text text-4xl font-extrabold text-transparent md:text-5xl">
@@ -927,6 +972,15 @@ const Wishlist = () => {
 
           {/* Submission Action Bar */}
           <div className="mt-12 flex flex-col items-center justify-center p-8 rounded-2xl border border-pink-500/30 bg-gradient-to-r from-[#170a2c]/90 via-[#100522]/90 to-[#170a2c]/90 shadow-[0_0_35px_rgba(236,72,153,0.2)] text-center">
+            {regWindow.isTimerActive && (
+              <div className="mb-5 w-full max-w-xl">
+                <RegistrationCountdownBanner
+                  formattedRemaining={regWindow.formattedRemaining}
+                  deadlineLabel={regWindow.deadlineLabel}
+                  compact
+                />
+              </div>
+            )}
             <h3 className="text-lg font-bold text-white mb-1">Ready to submit your application?</h3>
             <p className="text-xs sm:text-sm text-zinc-400 mb-6 max-w-xl">
               Ensure all your preference slots are filled and you have crafted your Statement of Purpose (SOP) for each chosen project. Once submitted, your application cannot be modified.

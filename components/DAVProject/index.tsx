@@ -7,12 +7,8 @@ import { motion } from "framer-motion";
 import toast from "react-hot-toast";
 import { ArrowRight, HeartOff } from "lucide-react";
 import DavBanner from "./DavBanner";
-import {
-  API_URL,
-  clientID,
-  redirectURI,
-  MENTEE_REGISTRATION_OPEN,
-} from "@/lib/constants";
+import { API_URL, clientID, redirectURI } from "@/lib/constants";
+import { getRegistrationWindowState, REGISTRATION_CLOSED_MESSAGE } from "@/lib/registrationWindow";
 import { apiErrorMessage } from "@/lib/apiError";
 import { toggleWishlistProject } from "@/lib/wishlist";
 
@@ -158,8 +154,8 @@ const DAVProjectPage = () => {
 
   const handleToggleWishlist = async (projectId: number, trackName: string) => {
     if (togglingId !== null) return;
-    if (!MENTEE_REGISTRATION_OPEN) {
-      toast.error("Mentee registrations / wishlist selection are not currently open.");
+    if (getRegistrationWindowState().isClosed) {
+      toast.error(REGISTRATION_CLOSED_MESSAGE);
       return;
     }
 

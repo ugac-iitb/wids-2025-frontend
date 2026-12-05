@@ -76,14 +76,26 @@ const FAQ = () => {
               className="w-full max-w-4xl mx-auto"
             >
               <h2 className="text-4xl md:text-5xl font-extrabold mb-6 bg-gradient-to-r from-pink-400 via-fuchsia-400 to-purple-400 text-transparent bg-clip-text drop-shadow-[0_0_25px_rgba(236,72,153,0.35)]">
-                WiDS Bootcamp (coming soon)
+                WiDS Bootcamp (Registrations Open!)
               </h2>
               <p className="text-gray-300 text-base sm:text-lg max-w-4xl mx-auto mb-4 leading-relaxed">
-                The Data Science and Machine Learning Bootcamp, held in collaboration with Gradient Learning aims to help you kickstart your Data Science journey. Whether you’re a complete beginner looking to find a holistic starter point into DS, or someone established willing to go beyond basics and learn straight from industry professionals, look no further than this Bootcamp.
+                The WiDS Bootcamp, held in collaboration with Gradient Learnings, aims to help you kickstart your Data Science and AI journey. Whether you’re a complete beginner looking for a structured starting point into data analytics and ML, or someone ready to go beyond basics and build with modern AI tools, look no further than this Bootcamp.
               </p>
               <p className="text-gray-300 text-base sm:text-lg max-w-4xl mx-auto mb-8 leading-relaxed">
-                Spanning across the 5 weeks of December and early January, this program pairs live interactive sessions which connect you to experts in the field, with hands-on assignments that build your understanding. Neither do you need any pre-requisites, nor do you have to be registered for a WiDS project to avail the full benefit of this Bootcamp.
+                Spanning across 5 weeks (5 Dec 2026 - 5 Jan 2027), this online program pairs 4 live Saturday workshops and 8 self-paced Sunday courses with weekly assignments, culminating in a 5-day AI App Hackathon where you build and deploy a portfolio project. Neither do you need any pre-requisites, nor do you have to be registered for a WiDS project to avail the full benefit of this Bootcamp.
               </p>
+
+              <div className="mb-8 flex justify-center">
+                <a
+                  href="https://gradientlearnings.org/winter-data-analytics-bootcamp"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2.5 rounded-full bg-gradient-to-r from-pink-500 via-fuchsia-600 to-purple-600 px-8 py-3.5 text-base sm:text-lg font-bold text-white shadow-[0_0_28px_rgba(236,72,153,0.45)] border border-pink-300/40 hover:brightness-110 hover:scale-[1.03] active:scale-95 transition"
+                >
+                  <span>Register Now</span>
+                  <span>→</span>
+                </a>
+              </div>
 
               <div className="text-left max-w-4xl mx-auto p-6 sm:p-8 rounded-2xl bg-gradient-to-br from-[#1d0e30]/70 via-[#130623]/70 to-[#0a0316]/80 border border-pink-500/20 backdrop-blur-md shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
                 <h4 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
@@ -94,44 +106,35 @@ const FAQ = () => {
                   <li className="flex items-start gap-2.5">
                     <span className="text-pink-400 font-bold mt-1">•</span>
                     <span>
-                      <strong className="text-white font-semibold">A complete Data Science journey:</strong> From absolute basics to building and deploying real-world ML applications.
+                      <strong className="text-white font-semibold">A complete Data Science &amp; AI journey:</strong> Start from Python and analytics basics and finish by building and deploying your own functional AI application.
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <span className="text-pink-400 font-bold mt-1">•</span>
                     <span>
-                      <strong className="text-white font-semibold">Essential foundations:</strong> Python, Statistics, Data Preprocessing, and Exploratory Data Analysis (EDA).
+                      <strong className="text-white font-semibold">Essential foundations:</strong> Excel, SQL, Python, and Exploratory Data Analysis (EDA).
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <span className="text-pink-400 font-bold mt-1">•</span>
                     <span>
-                      <strong className="text-white font-semibold">Core & Advanced ML:</strong> Regression, Classification, Unsupervised Learning, Ensemble Techniques, Model Optimization, and Explainable AI.
+                      <strong className="text-white font-semibold">Core &amp; Advanced ML:</strong> Machine Learning Foundations and Advanced ML concepts applied through weekly assignments.
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <span className="text-pink-400 font-bold mt-1">•</span>
                     <span>
-                      <strong className="text-white font-semibold">Generative AI:</strong> Neural Networks, LLMs, Prompt Engineering, RAG, and AI Agents.
+                      <strong className="text-white font-semibold">GenAI &amp; LLMs:</strong> Hands-on building with Generative AI, Large Language Models, and Claude.
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <span className="text-pink-400 font-bold mt-1">•</span>
                     <span>
-                      <strong className="text-white font-semibold">From Model to Product:</strong> Hands-on experience with APIs, Docker, Cloud Deployment, and MLOps, guided by industry professionals.
+                      <strong className="text-white font-semibold">Structured cohort &amp; certification:</strong> 4 live Saturday workshops, 8 self-paced Sunday modules, a 5-day portfolio hackathon, and a Certificate of Completion.
                     </span>
                   </li>
                 </ul>
               </div>
-
-              {/* <div className="mt-6 flex justify-center">
-                <a
-                  href="https://forms.gle/Zi6uzVH3Y4Xh59NFA"
-                  className="inline-block bg-gradient-to-r from-blue-500 to-purple-600 text-white font-medium py-2 px-5 rounded-lg shadow-lg hover:opacity-95 transition"
-                >
-                  Register for Bootcamp
-                </a>
-              </div> */}
             </motion.div>
           </div>
         </div>

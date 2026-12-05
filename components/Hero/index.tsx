@@ -3,11 +3,16 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import WhatIsWIDS from "../WhatisWiDS";
 import { useRef } from "react";
-import { MENTOR_REGISTRATION_OPEN, MENTEE_REGISTRATION_OPEN } from "@/lib/constants";
+import { MENTOR_REGISTRATION_OPEN } from "@/lib/constants";
+import {
+  REGISTRATION_CLOSED_MESSAGE,
+  useRegistrationWindow,
+} from "@/lib/registrationWindow";
 
 const Hero = () => {
   const router = useRouter();
   const whatIsWIDSRef = useRef<HTMLDivElement>(null);
+  const regWindow = useRegistrationWindow();
 
   return (
     <>
@@ -106,14 +111,22 @@ const Hero = () => {
                   (Mentor Registration Deadline: 27th November, 11:59 PM)
                 </p>
               </>
-            ) : MENTEE_REGISTRATION_OPEN ? (
+            ) : regWindow.isOpen ? (
               <div className="text-center py-5 px-6 sm:px-8 rounded-3xl bg-black/40 border border-purple-500/30 backdrop-blur-md shadow-2xl space-y-4">
                 <p className="text-xl sm:text-2xl md:text-3xl text-white font-bold drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
                   Mentee registrations are now open!
                 </p>
-                <p className="text-sm sm:text-base text-pink-200/90 font-medium tracking-wide">
-                  Explore available projects, add your top preferences to your wishlist, and submit your application.
-                </p>
+                {regWindow.isTimerActive ? (
+                  <p className="text-sm sm:text-base text-amber-300 font-semibold tracking-wide">
+                    Applications close in{" "}
+                    <span className="font-mono font-extrabold">{regWindow.formattedRemaining}</span>{" "}
+                    ({regWindow.deadlineLabel})
+                  </p>
+                ) : (
+                  <p className="text-sm sm:text-base text-pink-200/90 font-medium tracking-wide">
+                    Explore available projects, add your top preferences to your wishlist, and submit your application.
+                  </p>
+                )}
                 <div className="pt-2">
                   <button
                     onClick={() => router.push("/projects")}
@@ -127,10 +140,10 @@ const Hero = () => {
             ) : (
               <div className="text-center py-4 px-6 sm:px-8 rounded-3xl bg-black/40 border border-purple-500/30 backdrop-blur-md shadow-2xl space-y-2">
                 <p className="text-lg sm:text-xl md:text-2xl text-white font-bold drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
-                  Mentor registrations are now closed.
+                  {REGISTRATION_CLOSED_MESSAGE}
                 </p>
                 <p className="text-sm sm:text-base text-pink-200/90 font-medium tracking-wide">
-                  Mentee registrations will begin soon!
+                  Already submitted? Visit the Wishlist page to view your final preferences.
                 </p>
               </div>
             )}
