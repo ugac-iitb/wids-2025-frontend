@@ -186,6 +186,9 @@ export default function SopRanking() {
   const lastAutosaveKey = useRef("");
   const touchCleanupRef = useRef<(() => void) | null>(null);
   const suppressClickIdRef = useRef<number | null>(null);
+  const unrankedSectionRef = useRef<HTMLElement | null>(null);
+  const rankedSectionRef = useRef<HTMLElement | null>(null);
+  const returnScrollTimerRef = useRef<number | null>(null);
 
   const rankedApplicants = useMemo(
     () => rankedIds.map((id) => applicants.find((applicant) => applicant.user_id === id)).filter((item): item is Applicant => Boolean(item)),
@@ -345,6 +348,9 @@ export default function SopRanking() {
   useEffect(() => {
     return () => {
       touchCleanupRef.current?.();
+      if (returnScrollTimerRef.current !== null) {
+        window.clearTimeout(returnScrollTimerRef.current);
+      }
     };
   }, []);
 
@@ -365,13 +371,33 @@ export default function SopRanking() {
 
       touchCleanupRef.current?.();
 
+      const startedInUnranked = !event.currentTarget.getAttribute("data-ranking-card");
       const touch = event.touches[0];
       const startX = touch.clientX;
       const startY = touch.clientY;
       let isDragging = false;
+      let jumpedToRanking = false;
+      let savedScrollY: number | null = null;
+      let jumpScrollDeadline = 0;
+      let jumpTargetY = 0;
       let pointer = { x: startX, y: startY };
       let currentTarget: DropTarget = null;
       let rafId: number | null = null;
+      let scrollToRankingTimer: number | null = null;
+
+      if (returnScrollTimerRef.current !== null) {
+        window.clearTimeout(returnScrollTimerRef.current);
+        returnScrollTimerRef.current = null;
+      }
+
+      const isMobileStacked = () => {
+        const unrankedEl = unrankedSectionRef.current;
+        const rankedEl = rankedSectionRef.current;
+        if (!unrankedEl || !rankedEl) return false;
+        const unrankedRect = unrankedEl.getBoundingClientRect();
+        const rankedRect = rankedEl.getBoundingClientRect();
+        return rankedRect.top > unrankedRect.bottom - 20;
+      };
 
       const evaluateDropTarget = (x: number, y: number): DropTarget => {
         const safeX = Math.max(4, Math.min(window.innerWidth - 4, x));
@@ -403,6 +429,17 @@ export default function SopRanking() {
 
       const stepAutoScroll = () => {
         if (!isDragging) return;
+        const now = performance.now();
+        const isProgrammaticJumping =
+          jumpedToRanking && now < jumpScrollDeadline && Math.abs(window.scrollY - jumpTargetY) > 4;
+
+        if (isProgrammaticJumping) {
+          currentTarget = evaluateDropTarget(pointer.x, pointer.y);
+          setTouchDropTarget(currentTarget);
+          rafId = requestAnimationFrame(stepAutoScroll);
+          return;
+        }
+
         const vh = window.innerHeight;
         const edgeZone = 110;
         let deltaY = 0;
@@ -429,10 +466,27 @@ export default function SopRanking() {
           navigator.vibrate(40);
         }
         rafId = requestAnimationFrame(stepAutoScroll);
+
+        if (startedInUnranked && isMobileStacked()) {
+          scrollToRankingTimer = window.setTimeout(() => {
+            if (!isDragging || !rankedSectionRef.current) return;
+            const rankedRect = rankedSectionRef.current.getBoundingClientRect();
+            savedScrollY = window.scrollY;
+            const desiredTop = Math.max(84, Math.min(pointer.y - 110, window.innerHeight * 0.35));
+            const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+            jumpTargetY = Math.min(maxScroll, Math.max(0, window.scrollY + rankedRect.top - desiredTop));
+            jumpedToRanking = true;
+            jumpScrollDeadline = performance.now() + 900;
+            window.scrollTo({ top: jumpTargetY, behavior: "smooth" });
+          }, 220);
+        }
       }, 260);
 
       const cleanup = () => {
         window.clearTimeout(holdTimer);
+        if (scrollToRankingTimer !== null) {
+          window.clearTimeout(scrollToRankingTimer);
+        }
         if (rafId !== null) cancelAnimationFrame(rafId);
         window.removeEventListener("touchmove", onWindowTouchMove);
         window.removeEventListener("touchend", onWindowTouchEnd);
@@ -464,6 +518,8 @@ export default function SopRanking() {
       const onWindowTouchEnd = () => {
         const dropTarget = currentTarget;
         const wasDragging = isDragging;
+        const didJumpToRanking = jumpedToRanking;
+        const returnY = savedScrollY;
         cleanup();
         if (!wasDragging) return;
 
@@ -473,12 +529,28 @@ export default function SopRanking() {
           }
         }, 300);
 
+        const droppedIntoRanking =
+          dropTarget?.kind === "ranked-card" || dropTarget?.kind === "ranked-zone";
+
         if (dropTarget?.kind === "ranked-card") {
           insertApplicantAt(id, dropTarget.targetId, dropTarget.dropAfter);
         } else if (dropTarget?.kind === "ranked-zone") {
           insertApplicantAt(id, null, true);
         } else if (dropTarget?.kind === "unranked-zone") {
           removeFromRanking(id);
+        }
+
+        if (didJumpToRanking && (droppedIntoRanking || returnY !== null)) {
+          returnScrollTimerRef.current = window.setTimeout(() => {
+            returnScrollTimerRef.current = null;
+            const fallbackTop = unrankedSectionRef.current
+              ? Math.max(0, window.scrollY + unrankedSectionRef.current.getBoundingClientRect().top - 84)
+              : 0;
+            window.scrollTo({
+              top: returnY !== null ? returnY : fallbackTop,
+              behavior: "smooth",
+            });
+          }, 180);
         }
       };
 
@@ -604,7 +676,7 @@ export default function SopRanking() {
         {error && <div role="alert" className="mb-4 rounded-xl border border-red-400/30 bg-red-950/40 px-4 py-3 text-sm text-red-200">{error}</div>}
 
         <div className="grid gap-4 xl:grid-cols-[minmax(230px,0.9fr)_minmax(320px,1.2fr)_minmax(260px,1fr)]">
-          <section className="flex min-h-[640px] flex-col rounded-2xl border border-white/10 bg-[#10091c]/80 p-4 shadow-xl">
+          <section ref={unrankedSectionRef} className="flex min-h-[640px] flex-col rounded-2xl border border-white/10 bg-[#10091c]/80 p-4 shadow-xl">
             <div className="mb-3 flex items-center justify-between"><div><h2 className="font-bold">Applicants</h2><p className="text-xs text-slate-400">Drag a card into your ranking</p></div><span className="rounded-lg bg-white/5 px-2 py-1 text-xs text-slate-300">{unrankedApplicants.length}</span></div>
             <motion.div
               layout
@@ -649,6 +721,7 @@ export default function SopRanking() {
           </section>
 
           <section
+            ref={rankedSectionRef}
             data-ranking-zone="ranked"
             className={`flex min-h-[640px] flex-col rounded-2xl border bg-[#10091c]/80 p-4 shadow-xl transition ${
               activeDropTarget?.kind === "ranked-zone" ? "border-pink-400/70 ring-1 ring-pink-400/40 bg-pink-500/5" : "border-purple-400/20"
