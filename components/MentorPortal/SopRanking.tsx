@@ -9,6 +9,7 @@ type Project = {
   project_title: string;
   project_domain_1?: string | null;
   preference_count?: number;
+  number_of_mentees?: number | null;
 };
 
 type Applicant = {
@@ -211,6 +212,7 @@ export default function SopRanking() {
   const [savedWhatsappLink, setSavedWhatsappLink] = useState("");
   const [savingWhatsapp, setSavingWhatsapp] = useState(false);
   const [whatsappError, setWhatsappError] = useState("");
+  const [projectNumMentees, setProjectNumMentees] = useState<number | null>(null);
   const [desktopDragId, setDesktopDragId] = useState<number | null>(null);
   const [desktopDropTarget, setDesktopDropTarget] = useState<DropTarget>(null);
   const [touchDragId, setTouchDragId] = useState<number | null>(null);
@@ -235,6 +237,13 @@ export default function SopRanking() {
   );
   const selectedApplicant = applicants.find((applicant) => applicant.user_id === selectedId) || null;
   const isDirty = rankedIds.length !== savedIds.length || rankedIds.some((id, index) => id !== savedIds[index]);
+  const currentProject = projects.find((project) => project.id === projectId);
+  const resolvedNumMentees = projectNumMentees ?? currentProject?.number_of_mentees ?? null;
+  const desiredMentees = resolvedNumMentees && resolvedNumMentees > 0 ? resolvedNumMentees : null;
+  const targetRankings = desiredMentees !== null ? 2 * desiredMentees : null;
+  const requiredRankings = targetRankings !== null ? Math.min(targetRankings, applicants.length) : null;
+  const remainingRankings =
+    requiredRankings !== null ? Math.max(0, requiredRankings - rankedIds.length) : null;
 
   useEffect(() => {
     let active = true;
@@ -266,6 +275,7 @@ export default function SopRanking() {
     setWhatsappLink("");
     setSavedWhatsappLink("");
     setWhatsappError("");
+    setProjectNumMentees(null);
     Promise.all([
       apiFetch(`/api/mentor/project/${projectId}/sops`),
       apiFetch(`/api/mentor/project/${projectId}/my_rankings`),
@@ -296,6 +306,8 @@ export default function SopRanking() {
         const loadedWhatsapp = rankingData.whatsapp_link || "";
         setWhatsappLink(loadedWhatsapp);
         setSavedWhatsappLink(loadedWhatsapp);
+        const rawMentees = sopData?.project?.number_of_mentees ?? rankingData?.number_of_mentees ?? null;
+        setProjectNumMentees(typeof rawMentees === "number" && rawMentees > 0 ? rawMentees : null);
         const sources: RankingSource[] = sourcesData.ranking_sources || [];
         setRankingSources(sources);
         setSelectedSourceId(sources[0]?.mentor_id ?? null);
@@ -330,19 +342,34 @@ export default function SopRanking() {
     setDesktopDropTarget(null);
   };
 
-  const removeFromRanking = useCallback(
-    (id: number) => setRankedIds((current) => current.filter((item) => item !== id)),
-    [],
-  );
+  const removeFromRanking = useCallback((id: number) => {
+    setRankedIds((current) => current.filter((item) => item !== id));
+    setError("");
+  }, []);
 
   const insertApplicantAt = useCallback(
     (draggedId: number, targetId: number | null, dropAfter: boolean) => {
       if (!draggedId || !applicants.some((applicant) => applicant.user_id === draggedId)) return;
+      const alreadyRanked = rankedIds.includes(draggedId);
+      if (!alreadyRanked && requiredRankings !== null && rankedIds.length >= requiredRankings) {
+        setError(
+          `You can only rank ${requiredRankings} applicant${requiredRankings === 1 ? "" : "s"} (${desiredMentees} mentees × 2). Remove an applicant from Your ranking first to swap.`,
+        );
+        return;
+      }
+      setError("");
       if (targetId === null) {
-        setRankedIds((current) => (current.includes(draggedId) ? current : [...current, draggedId]));
+        setRankedIds((current) => {
+          if (current.includes(draggedId)) return current;
+          if (requiredRankings !== null && current.length >= requiredRankings) return current;
+          return [...current, draggedId];
+        });
       } else {
         if (draggedId === targetId) return;
         setRankedIds((current) => {
+          if (!current.includes(draggedId) && requiredRankings !== null && current.length >= requiredRankings) {
+            return current;
+          }
           const next = current.filter((id) => id !== draggedId);
           const targetIndex = next.indexOf(targetId);
           const insertIndex = targetIndex < 0 ? next.length : targetIndex + (dropAfter ? 1 : 0);
@@ -352,7 +379,7 @@ export default function SopRanking() {
       }
       setSelectedId(draggedId);
     },
-    [applicants],
+    [applicants, desiredMentees, rankedIds, requiredRankings],
   );
 
   const addAtEnd = (event: DragEvent) => {
@@ -706,6 +733,15 @@ export default function SopRanking() {
       setError("Add at least one applicant to your ranking before submitting.");
       return;
     }
+    if (requiredRankings !== null && rankedIds.length !== requiredRankings) {
+      const diff = requiredRankings - rankedIds.length;
+      setError(
+        diff > 0
+          ? `Please rank ${diff} more applicant${diff === 1 ? "" : "s"} (${rankedIds.length}/${requiredRankings} ranked) before submitting.`
+          : `You can only rank ${requiredRankings} applicants (${rankedIds.length}/${requiredRankings} ranked). Remove ${-diff} before submitting.`,
+      );
+      return;
+    }
     const check = validateWhatsappLink(whatsappLink);
     if (check.error) {
       setWhatsappError(check.error);
@@ -725,10 +761,13 @@ export default function SopRanking() {
   const copyRanking = () => {
     if (!selectedRankingSource || submitted) return;
     const applicantIds = new Set(applicants.map((applicant) => applicant.user_id));
-    const copiedIds = [...selectedRankingSource.rankings]
+    let copiedIds = [...selectedRankingSource.rankings]
       .sort((a, b) => (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER))
       .map((row) => Number(row.student_id))
       .filter((id) => applicantIds.has(id));
+    if (requiredRankings !== null && copiedIds.length > requiredRankings) {
+      copiedIds = copiedIds.slice(0, requiredRankings);
+    }
     if (!copiedIds.length) {
       setError("That saved ranking has no applicants in the current project list.");
       setShowCopyModal(false);
@@ -740,8 +779,6 @@ export default function SopRanking() {
     setStatus(`Copied ${selectedRankingSource.mentor_name}'s ranking; saving your copy…`);
     setShowCopyModal(false);
   };
-
-  const currentProject = projects.find((project) => project.id === projectId);
 
   return (
     <section className="min-h-screen bg-gradient-to-b from-[#090514] via-[#140828] to-[#090514] px-4 py-24 text-white md:px-8">
@@ -767,72 +804,97 @@ export default function SopRanking() {
 
         {currentProject && <div className="mb-4 flex flex-wrap items-center gap-2 text-xs text-slate-300"><span className="rounded-full border border-pink-400/25 bg-pink-500/10 px-3 py-1.5 text-pink-200">{currentProject.project_title}</span>{currentProject.project_domain_1 && <span className="rounded-full border border-white/10 px-3 py-1.5">{currentProject.project_domain_1}</span>}<span>{applicants.length} applicants</span></div>}
         {currentProject && (
-          <div className={`mb-5 rounded-2xl border p-4 ${whatsappError ? "border-red-400/60 bg-red-950/20" : "border-white/10 bg-[#10091c]/80"}`}>
-            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <label htmlFor="project-whatsapp-link" className="text-sm font-bold text-white">
-                    Project WhatsApp Group Link <span className="text-pink-400">*</span>
-                  </label>
-                  {submitted ? (
-                    <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
-                      Locked with submission
-                    </span>
-                  ) : !validateWhatsappLink(whatsappLink).error && whatsappLink.trim() === savedWhatsappLink && savedWhatsappLink ? (
-                    <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
-                      Saved
-                    </span>
-                  ) : savingWhatsapp ? (
-                    <span className="rounded-full border border-amber-400/30 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200">
-                      Saving…
-                    </span>
-                  ) : (
-                    <span className="rounded-full border border-pink-400/30 bg-pink-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-pink-200">
-                      Mandatory before submitting
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1 text-xs text-slate-400">
-                  Create a WhatsApp group for your selected mentees and paste its invite link (<span className="text-slate-300">https://chat.whatsapp.com/...</span>). Shared between primary &amp; co-mentor.
-                </p>
-              </div>
-              <div className="w-full md:max-w-md">
+          <div className="mb-5 grid gap-4 md:grid-cols-2">
+            <div className={`flex flex-col justify-center rounded-2xl border p-4 ${whatsappError ? "border-red-400/60 bg-red-950/20" : "border-white/10 bg-[#10091c]/80"}`}>
+              <div className="flex flex-wrap items-center gap-2 mb-2.5">
+                <label htmlFor="project-whatsapp-link" className="text-sm font-bold text-white">
+                  Project WhatsApp Group Link <span className="text-pink-400">*</span>
+                </label>
                 {submitted ? (
-                  whatsappLink ? (
-                    <a
-                      href={whatsappLink}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="block truncate rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-2.5 text-sm font-medium text-emerald-200 underline hover:text-emerald-100"
-                    >
-                      {whatsappLink}
-                    </a>
-                  ) : (
-                    <span className="text-xs text-slate-400">No WhatsApp link recorded.</span>
-                  )
+                  <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                    Locked with submission
+                  </span>
+                ) : !validateWhatsappLink(whatsappLink).error && whatsappLink.trim() === savedWhatsappLink && savedWhatsappLink ? (
+                  <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                    Saved
+                  </span>
+                ) : savingWhatsapp ? (
+                  <span className="rounded-full border border-amber-400/30 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200">
+                    Saving…
+                  </span>
                 ) : (
-                  <input
-                    ref={whatsappInputRef}
-                    id="project-whatsapp-link"
-                    type="url"
-                    value={whatsappLink}
-                    onChange={(event) => {
-                      setWhatsappLink(event.target.value);
-                      if (whatsappError) setWhatsappError("");
-                    }}
-                    onBlur={() => {
-                      if (whatsappLink.trim()) {
-                        const check = validateWhatsappLink(whatsappLink);
-                        if (check.error) setWhatsappError(check.error);
-                      }
-                    }}
-                    placeholder="https://chat.whatsapp.com/..."
-                    className={`w-full rounded-xl border bg-[#180d2a] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 outline-none focus:border-pink-400 ${
-                      whatsappError ? "border-red-400" : "border-white/15"
-                    }`}
-                  />
+                  <span className="rounded-full border border-pink-400/30 bg-pink-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-pink-200">
+                    Mandatory before submitting
+                  </span>
                 )}
-                {whatsappError && !submitted && <p className="mt-1.5 text-xs font-medium text-red-300">{whatsappError}</p>}
+              </div>
+              {submitted ? (
+                whatsappLink ? (
+                  <a
+                    href={whatsappLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block truncate rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-2.5 text-sm font-medium text-emerald-200 underline hover:text-emerald-100"
+                  >
+                    {whatsappLink}
+                  </a>
+                ) : (
+                  <span className="text-xs text-slate-400">No WhatsApp link recorded.</span>
+                )
+              ) : (
+                <input
+                  ref={whatsappInputRef}
+                  id="project-whatsapp-link"
+                  type="url"
+                  value={whatsappLink}
+                  onChange={(event) => {
+                    setWhatsappLink(event.target.value);
+                    if (whatsappError) setWhatsappError("");
+                  }}
+                  onBlur={() => {
+                    if (whatsappLink.trim()) {
+                      const check = validateWhatsappLink(whatsappLink);
+                      if (check.error) setWhatsappError(check.error);
+                    }
+                  }}
+                  placeholder="https://chat.whatsapp.com/..."
+                  className={`w-full rounded-xl border bg-[#180d2a] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 outline-none focus:border-pink-400 ${
+                    whatsappError ? "border-red-400" : "border-white/15"
+                  }`}
+                />
+              )}
+              {whatsappError && !submitted && <p className="mt-1.5 text-xs font-medium text-red-300">{whatsappError}</p>}
+            </div>
+
+            <div className="flex flex-col justify-center rounded-2xl border border-white/10 bg-[#10091c]/80 p-4">
+              <div className="flex flex-col gap-2 text-sm text-slate-300">
+                <div className="flex items-center justify-between gap-3">
+                  <span>Number of mentees to be selected :</span>
+                  <strong className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 font-bold text-white">
+                    {desiredMentees ?? "Flexible"}
+                  </strong>
+                </div>
+                {requiredRankings !== null && (
+                  <div className="flex items-center justify-between gap-3">
+                    <span>
+                      Number of rankings to be filled:
+                      {targetRankings !== null && applicants.length < targetRankings && (
+                        <span className="ml-1.5 text-xs text-slate-400">
+                          (of {requiredRankings} applicant{requiredRankings === 1 ? "" : "s"} available)
+                        </span>
+                      )}
+                    </span>
+                    <strong
+                      className={`rounded-lg border px-2.5 py-1 font-bold ${
+                        remainingRankings === 0
+                          ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-300"
+                          : "border-pink-400/30 bg-pink-500/15 text-pink-300"
+                      }`}
+                    >
+                      {remainingRankings}
+                    </strong>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -896,7 +958,7 @@ export default function SopRanking() {
             } : undefined}
             onDrop={!submitted ? addAtEnd : undefined}
           >
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold">{submitted && !submittedByMe ? "Final ranking" : "Your ranking"}</h2><p className="text-xs text-slate-400">{submitted ? (submittedByMe ? "Final ranking submitted" : `${submittedByName || "Your co-mentor"} submitted the final ranking`) : "Drag to reorder · drop applicants here to add"}</p></div><div className="flex items-center gap-2">{rankingSources.length > 0 && !submitted && <button type="button" onClick={() => setShowCopyModal(true)} disabled={loadingApplicants || saving || isDirty || submitting} className="rounded-lg border border-purple-300/25 bg-purple-500/10 px-2.5 py-1.5 text-xs font-semibold text-purple-200 transition hover:bg-purple-500/20 disabled:cursor-not-allowed disabled:opacity-45">Copy mentor ranking</button>}<span className="rounded-lg bg-purple-500/10 px-2 py-1 text-xs text-purple-200">{rankedApplicants.length}</span></div></div>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold">{submitted && !submittedByMe ? "Final ranking" : "Your ranking"}</h2><p className="text-xs text-slate-400">{submitted ? (submittedByMe ? "Final ranking submitted" : `${submittedByName || "Your co-mentor"} submitted the final ranking`) : "Drag to reorder · drop applicants here to add"}</p></div><div className="flex items-center gap-2">{rankingSources.length > 0 && !submitted && <button type="button" onClick={() => setShowCopyModal(true)} disabled={loadingApplicants || saving || isDirty || submitting} className="rounded-lg border border-purple-300/25 bg-purple-500/10 px-2.5 py-1.5 text-xs font-semibold text-purple-200 transition hover:bg-purple-500/20 disabled:cursor-not-allowed disabled:opacity-45">Copy mentor ranking</button>}<span className="rounded-lg bg-purple-500/10 px-2 py-1 text-xs text-purple-200">{requiredRankings !== null ? `${rankedApplicants.length} / ${requiredRankings}` : rankedApplicants.length}</span></div></div>
             <motion.div layout className="flex-1 space-y-2 overflow-y-auto pr-1">
               {loadingApplicants ? <p className="py-8 text-center text-sm text-slate-400">Loading ranking…</p> : rankedApplicants.length === 0 ? <div className="rounded-xl border border-dashed border-purple-300/20 p-6 text-center text-sm text-slate-400">Drop an applicant here to start your ranking.</div> : rankedApplicants.map((applicant, index) => {
                 const isTarget = activeDropTarget?.kind === "ranked-card" && activeDropTarget.targetId === applicant.user_id && activeDragId !== applicant.user_id;
