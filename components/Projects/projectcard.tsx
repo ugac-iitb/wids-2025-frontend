@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ProjectItem } from "@/types/projectitem";
 import { useEffect, useState } from "react";
 import { Heart, HeartOff } from "lucide-react";
+import toast from "react-hot-toast";
 import { getRegistrationWindowState, REGISTRATION_CLOSED_MESSAGE } from "@/lib/registrationWindow";
 import { toggleWishlistProject } from "@/lib/wishlist";
 import { getProjectImageUrl } from "@/lib/image";
@@ -31,14 +32,14 @@ const ProjectCard = ({ project }: { project: ProjectItem }) => {
   const handleWishlistToggle = async () => {
     if (loading) return;
     if (getRegistrationWindowState().isClosed) {
-      alert(REGISTRATION_CLOSED_MESSAGE);
+      toast.error(REGISTRATION_CLOSED_MESSAGE);
       return;
     }
     setLoading(true);
 
     const token = localStorage.getItem("access_token");
     if (!token) {
-      alert("Please log in with IITB SSO to add a project to your wishlist.");
+      toast.error("Please log in with IITB SSO to add a project to your wishlist.");
       setLoading(false);
       return;
     }
@@ -48,7 +49,7 @@ const ProjectCard = ({ project }: { project: ProjectItem }) => {
       setIsWishlisted(Boolean(data.is_wishlisted));
     } catch (error) {
       console.error("Failed to update wishlist:", error);
-      alert(error instanceof Error ? error.message : "Failed to update wishlist. Please try again.");
+      toast.error(error instanceof Error ? error.message : "Failed to update wishlist. Please try again.");
     } finally {
       setLoading(false);
     }

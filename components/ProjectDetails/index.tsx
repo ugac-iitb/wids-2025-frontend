@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import ProjectDetailsCard from "./ProjectDetailsCard";
 import { ProjectItem } from "@/types/projectitem";
 import { useRouter } from "next/navigation";
+import toast from "react-hot-toast";
 import { API_URL, clientID, redirectURI } from "@/lib/constants";
 import { getRegistrationWindowState, REGISTRATION_CLOSED_MESSAGE } from "@/lib/registrationWindow";
 import { apiErrorMessage } from "@/lib/apiError";
@@ -127,12 +128,12 @@ const ProjectDetailsPage = ({ projectId }: ProjectDetailsPageProps) => {
   const handleWishlistToggle = async () => {
     if (!project) return;
     if (getRegistrationWindowState().isClosed) {
-      alert(REGISTRATION_CLOSED_MESSAGE);
+      toast.error(REGISTRATION_CLOSED_MESSAGE);
       return;
     }
     const token = localStorage.getItem("access_token");
     if (!token) {
-      alert("Please log in with IITB SSO to add a project to your wishlist.");
+      toast.error("Please log in with IITB SSO to add a project to your wishlist.");
       return;
     }
 
@@ -143,7 +144,7 @@ const ProjectDetailsPage = ({ projectId }: ProjectDetailsPageProps) => {
       setProject((prev) => (prev ? { ...prev, is_wishlisted: result.is_wishlisted } : prev));
     } catch (err) {
       console.error("Wishlist toggle failed:", err);
-      alert(err instanceof Error ? err.message : "Failed to update wishlist. Please try again.");
+      toast.error(err instanceof Error ? err.message : "Failed to update wishlist. Please try again.");
     }
   };
 

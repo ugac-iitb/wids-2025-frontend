@@ -138,12 +138,9 @@ const Hero = () => {
                 </div>
               </div>
             ) : (
-              <div className="text-center py-4 px-6 sm:px-8 rounded-3xl bg-black/40 border border-purple-500/30 backdrop-blur-md shadow-2xl space-y-2">
+              <div className="text-center py-4 px-6 sm:px-8 rounded-3xl bg-black/40 border border-purple-500/30 backdrop-blur-md shadow-2xl">
                 <p className="text-lg sm:text-xl md:text-2xl text-white font-bold drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
                   {REGISTRATION_CLOSED_MESSAGE}
-                </p>
-                <p className="text-sm sm:text-base text-pink-200/90 font-medium tracking-wide">
-                  Already submitted? Visit the Wishlist page to view your final preferences.
                 </p>
               </div>
             )}
