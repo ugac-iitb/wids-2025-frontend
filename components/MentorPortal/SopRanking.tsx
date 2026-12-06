@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type TouchEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { API_URL } from "@/lib/constants";
 
@@ -52,6 +52,12 @@ const apiFetch = async (path: string, init: RequestInit = {}) => {
 
 const getDraggedId = (event: DragEvent) => Number(event.dataTransfer.getData("text/plain"));
 
+type TouchDropTarget =
+  | { kind: "ranked-card"; targetId: number; dropAfter: boolean }
+  | { kind: "ranked-zone" }
+  | { kind: "unranked-zone" }
+  | null;
+
 function ApplicantCard({
   applicant,
   selected,
@@ -59,8 +65,11 @@ function ApplicantCard({
   onSelect,
   onDragStart,
   onDrop,
+  onTouchStart,
   onRemove,
   disabled = false,
+  isTouchDragging = false,
+  dropIndicator = null,
 }: {
   applicant: Applicant;
   selected: boolean;
@@ -68,8 +77,11 @@ function ApplicantCard({
   onSelect: () => void;
   onDragStart: (event: DragEvent) => void;
   onDrop?: (event: DragEvent) => void;
+  onTouchStart?: (event: TouchEvent<HTMLDivElement>) => void;
   onRemove?: () => void;
   disabled?: boolean;
+  isTouchDragging?: boolean;
+  dropIndicator?: "before" | "after" | null;
 }) {
   return (
     <div
@@ -77,7 +89,15 @@ function ApplicantCard({
       onDragStart={disabled ? undefined : onDragStart}
       onDragOver={!disabled && onDrop ? (event) => event.preventDefault() : undefined}
       onDrop={!disabled ? onDrop : undefined}
-      className={`rounded-xl border p-3 transition ${selected ? "border-pink-300 bg-pink-500/15" : "border-white/10 bg-white/[0.04] hover:border-pink-400/40"} ${disabled ? "cursor-default opacity-80" : "cursor-grab active:cursor-grabbing"}`}
+      onTouchStart={!disabled ? onTouchStart : undefined}
+      data-ranking-card={mentorRank !== undefined ? applicant.user_id : undefined}
+      className={`rounded-xl border p-3 transition select-none ${
+        selected ? "border-pink-300 bg-pink-500/15" : "border-white/10 bg-white/[0.04] hover:border-pink-400/40"
+      } ${disabled ? "cursor-default opacity-80" : "cursor-grab active:cursor-grabbing"} ${
+        isTouchDragging ? "opacity-60 ring-2 ring-pink-400/70 scale-[0.98]" : ""
+      } ${dropIndicator === "before" ? "border-t-2 border-t-pink-400" : ""} ${
+        dropIndicator === "after" ? "border-b-2 border-b-pink-400" : ""
+      }`}
     >
       <div className="flex items-start gap-2">
         {mentorRank !== undefined && (
@@ -90,7 +110,7 @@ function ApplicantCard({
             Mentee preference: {applicant.preference_rank ? `#${applicant.preference_rank}` : "—"}
           </span>
         </button>
-        {onRemove && <button type="button" onClick={onRemove} aria-label={`Remove ${applicant.user_name} from mentor ranking`} className="rounded-lg px-2 py-1 text-xs text-slate-400 hover:bg-white/10 hover:text-white">Remove</button>}
+        {onRemove && <button type="button" data-no-drag="true" onClick={onRemove} aria-label={`Remove ${applicant.user_name} from mentor ranking`} className="rounded-lg px-2 py-1 text-xs text-slate-400 hover:bg-white/10 hover:text-white">Remove</button>}
       </div>
     </div>
   );
@@ -119,7 +139,11 @@ export default function SopRanking() {
   const [retryAutosave, setRetryAutosave] = useState(0);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
+  const [touchDragId, setTouchDragId] = useState<number | null>(null);
+  const [touchDropTarget, setTouchDropTarget] = useState<TouchDropTarget>(null);
   const lastAutosaveKey = useRef("");
+  const touchCleanupRef = useRef<(() => void) | null>(null);
+  const suppressClickIdRef = useRef<number | null>(null);
 
   const rankedApplicants = useMemo(
     () => rankedIds.map((id) => applicants.find((applicant) => applicant.user_id === id)).filter((item): item is Applicant => Boolean(item)),
@@ -213,13 +237,35 @@ export default function SopRanking() {
     event.dataTransfer.setData("text/plain", String(id));
   };
 
+  const removeFromRanking = useCallback(
+    (id: number) => setRankedIds((current) => current.filter((item) => item !== id)),
+    [],
+  );
+
+  const insertApplicantAt = useCallback(
+    (draggedId: number, targetId: number | null, dropAfter: boolean) => {
+      if (!draggedId || !applicants.some((applicant) => applicant.user_id === draggedId)) return;
+      if (targetId === null) {
+        setRankedIds((current) => (current.includes(draggedId) ? current : [...current, draggedId]));
+      } else {
+        if (draggedId === targetId) return;
+        setRankedIds((current) => {
+          const next = current.filter((id) => id !== draggedId);
+          const targetIndex = next.indexOf(targetId);
+          const insertIndex = targetIndex < 0 ? next.length : targetIndex + (dropAfter ? 1 : 0);
+          next.splice(insertIndex, 0, draggedId);
+          return next;
+        });
+      }
+      setSelectedId(draggedId);
+    },
+    [applicants],
+  );
+
   const addAtEnd = (event: DragEvent) => {
     event.preventDefault();
     const id = getDraggedId(event);
-    if (id && applicants.some((applicant) => applicant.user_id === id)) {
-      setRankedIds((current) => current.includes(id) ? current : [...current, id]);
-      setSelectedId(id);
-    }
+    insertApplicantAt(id, null, true);
   };
 
   const placeBefore = (event: DragEvent, targetId: number) => {
@@ -228,17 +274,161 @@ export default function SopRanking() {
     if (!draggedId || draggedId === targetId) return;
     const bounds = event.currentTarget.getBoundingClientRect();
     const dropAfter = event.clientY >= bounds.top + bounds.height / 2;
-    setRankedIds((current) => {
-      const next = current.filter((id) => id !== draggedId);
-      const targetIndex = next.indexOf(targetId);
-      const insertIndex = targetIndex < 0 ? next.length : targetIndex + (dropAfter ? 1 : 0);
-      next.splice(insertIndex, 0, draggedId);
-      return next;
-    });
-    setSelectedId(draggedId);
+    insertApplicantAt(draggedId, targetId, dropAfter);
   };
 
-  const removeFromRanking = (id: number) => setRankedIds((current) => current.filter((item) => item !== id));
+  useEffect(() => {
+    return () => {
+      touchCleanupRef.current?.();
+    };
+  }, []);
+
+  const handleCardSelect = useCallback((id: number) => {
+    if (suppressClickIdRef.current === id) {
+      suppressClickIdRef.current = null;
+      return;
+    }
+    setSelectedId(id);
+  }, []);
+
+  const startTouchHold = useCallback(
+    (event: TouchEvent<HTMLDivElement>, id: number) => {
+      if (submitted || loadingApplicants) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("[data-no-drag]")) return;
+      if (event.touches.length !== 1) return;
+
+      touchCleanupRef.current?.();
+
+      const touch = event.touches[0];
+      const startX = touch.clientX;
+      const startY = touch.clientY;
+      let isDragging = false;
+      let pointer = { x: startX, y: startY };
+      let currentTarget: TouchDropTarget = null;
+      let rafId: number | null = null;
+
+      const evaluateDropTarget = (x: number, y: number): TouchDropTarget => {
+        const safeX = Math.max(4, Math.min(window.innerWidth - 4, x));
+        const safeY = Math.max(4, Math.min(window.innerHeight - 4, y));
+        const elem = document.elementFromPoint(safeX, safeY);
+        if (!elem) return null;
+
+        const cardElem = elem.closest("[data-ranking-card]") as HTMLElement | null;
+        if (cardElem) {
+          const targetId = Number(cardElem.getAttribute("data-ranking-card"));
+          if (targetId && targetId !== id) {
+            const rect = cardElem.getBoundingClientRect();
+            return {
+              kind: "ranked-card",
+              targetId,
+              dropAfter: safeY >= rect.top + rect.height / 2,
+            };
+          }
+          return { kind: "ranked-zone" };
+        }
+        if (elem.closest('[data-ranking-zone="ranked"]')) {
+          return { kind: "ranked-zone" };
+        }
+        if (elem.closest('[data-ranking-zone="unranked"]')) {
+          return { kind: "unranked-zone" };
+        }
+        return null;
+      };
+
+      const stepAutoScroll = () => {
+        if (!isDragging) return;
+        const vh = window.innerHeight;
+        const edgeZone = 110;
+        let deltaY = 0;
+        if (pointer.y < edgeZone) {
+          deltaY = -Math.min(24, Math.max(4, Math.round((edgeZone - pointer.y) / 5)));
+        } else if (pointer.y > vh - edgeZone) {
+          deltaY = Math.min(24, Math.max(4, Math.round((pointer.y - (vh - edgeZone)) / 5)));
+        }
+        if (deltaY !== 0) {
+          window.scrollBy(0, deltaY);
+          currentTarget = evaluateDropTarget(pointer.x, pointer.y);
+          setTouchDropTarget(currentTarget);
+        }
+        rafId = requestAnimationFrame(stepAutoScroll);
+      };
+
+      const holdTimer = window.setTimeout(() => {
+        isDragging = true;
+        suppressClickIdRef.current = id;
+        setTouchDragId(id);
+        currentTarget = evaluateDropTarget(pointer.x, pointer.y);
+        setTouchDropTarget(currentTarget);
+        if (typeof navigator !== "undefined" && navigator.vibrate) {
+          navigator.vibrate(40);
+        }
+        rafId = requestAnimationFrame(stepAutoScroll);
+      }, 260);
+
+      const cleanup = () => {
+        window.clearTimeout(holdTimer);
+        if (rafId !== null) cancelAnimationFrame(rafId);
+        window.removeEventListener("touchmove", onWindowTouchMove);
+        window.removeEventListener("touchend", onWindowTouchEnd);
+        window.removeEventListener("touchcancel", onWindowTouchCancel);
+        setTouchDragId(null);
+        setTouchDropTarget(null);
+        touchCleanupRef.current = null;
+      };
+
+      const onWindowTouchMove = (moveEvent: globalThis.TouchEvent) => {
+        if (moveEvent.touches.length !== 1) return;
+        const t = moveEvent.touches[0];
+        pointer = { x: t.clientX, y: t.clientY };
+
+        if (!isDragging) {
+          if (Math.hypot(t.clientX - startX, t.clientY - startY) > 8) {
+            cleanup();
+          }
+          return;
+        }
+
+        if (moveEvent.cancelable) {
+          moveEvent.preventDefault();
+        }
+        currentTarget = evaluateDropTarget(t.clientX, t.clientY);
+        setTouchDropTarget(currentTarget);
+      };
+
+      const onWindowTouchEnd = () => {
+        const dropTarget = currentTarget;
+        const wasDragging = isDragging;
+        cleanup();
+        if (!wasDragging) return;
+
+        window.setTimeout(() => {
+          if (suppressClickIdRef.current === id) {
+            suppressClickIdRef.current = null;
+          }
+        }, 300);
+
+        if (dropTarget?.kind === "ranked-card") {
+          insertApplicantAt(id, dropTarget.targetId, dropTarget.dropAfter);
+        } else if (dropTarget?.kind === "ranked-zone") {
+          insertApplicantAt(id, null, true);
+        } else if (dropTarget?.kind === "unranked-zone") {
+          removeFromRanking(id);
+        }
+      };
+
+      const onWindowTouchCancel = () => {
+        suppressClickIdRef.current = null;
+        cleanup();
+      };
+
+      touchCleanupRef.current = cleanup;
+      window.addEventListener("touchmove", onWindowTouchMove, { passive: false });
+      window.addEventListener("touchend", onWindowTouchEnd);
+      window.addEventListener("touchcancel", onWindowTouchCancel);
+    },
+    [insertApplicantAt, loadingApplicants, removeFromRanking, submitted],
+  );
 
   useEffect(() => {
     if (!projectId || loadingApplicants || submitted || !isDirty || saving) return;
@@ -351,8 +541,26 @@ export default function SopRanking() {
         <div className="grid gap-4 xl:grid-cols-[minmax(230px,0.9fr)_minmax(320px,1.2fr)_minmax(260px,1fr)]">
           <section className="flex min-h-[640px] flex-col rounded-2xl border border-white/10 bg-[#10091c]/80 p-4 shadow-xl">
             <div className="mb-3 flex items-center justify-between"><div><h2 className="font-bold">Applicants</h2><p className="text-xs text-slate-400">Drag a card into your ranking</p></div><span className="rounded-lg bg-white/5 px-2 py-1 text-xs text-slate-300">{unrankedApplicants.length}</span></div>
-            <div className="flex-1 space-y-2 overflow-y-auto pr-1" onDragOver={!submitted ? (event) => event.preventDefault() : undefined} onDrop={!submitted ? (event) => { const id = getDraggedId(event); if (rankedIds.includes(id)) removeFromRanking(id); } : undefined}>
-              {loadingApplicants ? <p className="py-8 text-center text-sm text-slate-400">Loading applicants…</p> : unrankedApplicants.length === 0 ? <p className="rounded-xl border border-dashed border-white/10 p-5 text-center text-sm text-slate-500">All applicants are ranked.</p> : unrankedApplicants.map((applicant) => <ApplicantCard key={applicant.user_id} applicant={applicant} selected={selectedId === applicant.user_id} onSelect={() => setSelectedId(applicant.user_id)} onDragStart={(event) => startDrag(event, applicant.user_id)} disabled={submitted} />)}
+            <div
+              data-ranking-zone="unranked"
+              className={`flex-1 space-y-2 overflow-y-auto pr-1 rounded-xl transition ${
+                touchDropTarget?.kind === "unranked-zone" ? "ring-2 ring-pink-400/60" : ""
+              }`}
+              onDragOver={!submitted ? (event) => event.preventDefault() : undefined}
+              onDrop={!submitted ? (event) => { const id = getDraggedId(event); if (rankedIds.includes(id)) removeFromRanking(id); } : undefined}
+            >
+              {loadingApplicants ? <p className="py-8 text-center text-sm text-slate-400">Loading applicants…</p> : unrankedApplicants.length === 0 ? <p className="rounded-xl border border-dashed border-white/10 p-5 text-center text-sm text-slate-500">All applicants are ranked.</p> : unrankedApplicants.map((applicant) => (
+                <ApplicantCard
+                  key={applicant.user_id}
+                  applicant={applicant}
+                  selected={selectedId === applicant.user_id}
+                  isTouchDragging={touchDragId === applicant.user_id}
+                  onSelect={() => handleCardSelect(applicant.user_id)}
+                  onDragStart={(event) => startDrag(event, applicant.user_id)}
+                  onTouchStart={(event) => startTouchHold(event, applicant.user_id)}
+                  disabled={submitted}
+                />
+              ))}
             </div>
             <p className="mt-3 border-t border-white/10 pt-3 text-[11px] text-slate-500">Mentee preference is the applicant’s choice order for projects.</p>
           </section>
@@ -365,10 +573,38 @@ export default function SopRanking() {
             </article>
           </section>
 
-          <section className="flex min-h-[640px] flex-col rounded-2xl border border-purple-400/20 bg-[#10091c]/80 p-4 shadow-xl" onDragOver={!submitted ? (event) => event.preventDefault() : undefined} onDrop={!submitted ? addAtEnd : undefined}>
+          <section
+            data-ranking-zone="ranked"
+            className={`flex min-h-[640px] flex-col rounded-2xl border bg-[#10091c]/80 p-4 shadow-xl transition ${
+              touchDropTarget?.kind === "ranked-zone" ? "border-pink-400/70 ring-1 ring-pink-400/40" : "border-purple-400/20"
+            }`}
+            onDragOver={!submitted ? (event) => event.preventDefault() : undefined}
+            onDrop={!submitted ? addAtEnd : undefined}
+          >
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold">{submitted && !submittedByMe ? "Final ranking" : "Your ranking"}</h2><p className="text-xs text-slate-400">{submitted ? (submittedByMe ? "Final ranking submitted" : `${submittedByName || "Your co-mentor"} submitted the final ranking`) : "Drag to reorder · drop applicants here to add"}</p></div><div className="flex items-center gap-2">{rankingSources.length > 0 && !submitted && <button type="button" onClick={() => setShowCopyModal(true)} disabled={loadingApplicants || saving || isDirty || submitting} className="rounded-lg border border-purple-300/25 bg-purple-500/10 px-2.5 py-1.5 text-xs font-semibold text-purple-200 transition hover:bg-purple-500/20 disabled:cursor-not-allowed disabled:opacity-45">Copy mentor ranking</button>}<span className="rounded-lg bg-purple-500/10 px-2 py-1 text-xs text-purple-200">{rankedApplicants.length}</span></div></div>
             <div className="flex-1 space-y-2 overflow-y-auto pr-1">
-              {loadingApplicants ? <p className="py-8 text-center text-sm text-slate-400">Loading ranking…</p> : rankedApplicants.length === 0 ? <div className="rounded-xl border border-dashed border-purple-300/20 p-6 text-center text-sm text-slate-400">Drop an applicant here to start your ranking.</div> : rankedApplicants.map((applicant, index) => <ApplicantCard key={applicant.user_id} applicant={applicant} selected={selectedId === applicant.user_id} mentorRank={index + 1} onSelect={() => setSelectedId(applicant.user_id)} onDragStart={(event) => startDrag(event, applicant.user_id)} onDrop={(event) => placeBefore(event, applicant.user_id)} onRemove={!submitted ? () => removeFromRanking(applicant.user_id) : undefined} disabled={submitted} />)}
+              {loadingApplicants ? <p className="py-8 text-center text-sm text-slate-400">Loading ranking…</p> : rankedApplicants.length === 0 ? <div className="rounded-xl border border-dashed border-purple-300/20 p-6 text-center text-sm text-slate-400">Drop an applicant here to start your ranking.</div> : rankedApplicants.map((applicant, index) => (
+                <ApplicantCard
+                  key={applicant.user_id}
+                  applicant={applicant}
+                  selected={selectedId === applicant.user_id}
+                  mentorRank={index + 1}
+                  isTouchDragging={touchDragId === applicant.user_id}
+                  dropIndicator={
+                    touchDropTarget?.kind === "ranked-card" && touchDropTarget.targetId === applicant.user_id
+                      ? touchDropTarget.dropAfter
+                        ? "after"
+                        : "before"
+                      : null
+                  }
+                  onSelect={() => handleCardSelect(applicant.user_id)}
+                  onDragStart={(event) => startDrag(event, applicant.user_id)}
+                  onDrop={(event) => placeBefore(event, applicant.user_id)}
+                  onTouchStart={(event) => startTouchHold(event, applicant.user_id)}
+                  onRemove={!submitted ? () => removeFromRanking(applicant.user_id) : undefined}
+                  disabled={submitted}
+                />
+              ))}
             </div>
             <div aria-live="polite" className={`mt-3 border-t border-white/10 pt-3 text-xs ${submitted ? "text-emerald-300" : saving || isDirty ? "text-amber-200" : "text-slate-300"}`}>
               {submitted ? `Permanently submitted${submittedAt ? ` · ${new Date(submittedAt).toLocaleString()}` : ""}` : saving ? "Saving ranking automatically…" : isDirty ? "Changes waiting to save" : status}
