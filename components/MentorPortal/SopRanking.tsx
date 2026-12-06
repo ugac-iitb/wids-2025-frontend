@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { API_URL } from "@/lib/constants";
 
 type Project = {
@@ -20,6 +21,13 @@ type Applicant = {
 };
 
 type MentorRanking = { student_id: number; rank: number | null };
+type RankingSource = {
+  mentor_id: number;
+  mentor_name: string;
+  role: string;
+  submitted: boolean;
+  rankings: MentorRanking[];
+};
 
 const apiFetch = async (path: string, init: RequestInit = {}) => {
   const token = typeof window !== "undefined" ? localStorage.getItem("access_token") : null;
@@ -35,7 +43,9 @@ const apiFetch = async (path: string, init: RequestInit = {}) => {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(data?.detail || data?.error || `Request failed (${response.status})`);
+    const error = new Error(data?.detail || data?.error || `Request failed (${response.status})`) as Error & { code?: string };
+    error.code = data?.error;
+    throw error;
   }
   return data;
 };
@@ -50,6 +60,7 @@ function ApplicantCard({
   onDragStart,
   onDrop,
   onRemove,
+  disabled = false,
 }: {
   applicant: Applicant;
   selected: boolean;
@@ -58,14 +69,15 @@ function ApplicantCard({
   onDragStart: (event: DragEvent) => void;
   onDrop?: (event: DragEvent) => void;
   onRemove?: () => void;
+  disabled?: boolean;
 }) {
   return (
     <div
-      draggable
-      onDragStart={onDragStart}
-      onDragOver={onDrop ? (event) => event.preventDefault() : undefined}
-      onDrop={onDrop}
-      className={`rounded-xl border p-3 transition ${selected ? "border-pink-300 bg-pink-500/15" : "border-white/10 bg-white/[0.04] hover:border-pink-400/40"} cursor-grab active:cursor-grabbing`}
+      draggable={!disabled}
+      onDragStart={disabled ? undefined : onDragStart}
+      onDragOver={!disabled && onDrop ? (event) => event.preventDefault() : undefined}
+      onDrop={!disabled ? onDrop : undefined}
+      className={`rounded-xl border p-3 transition ${selected ? "border-pink-300 bg-pink-500/15" : "border-white/10 bg-white/[0.04] hover:border-pink-400/40"} ${disabled ? "cursor-default opacity-80" : "cursor-grab active:cursor-grabbing"}`}
     >
       <div className="flex items-start gap-2">
         {mentorRank !== undefined && (
@@ -90,12 +102,24 @@ export default function SopRanking() {
   const [applicants, setApplicants] = useState<Applicant[]>([]);
   const [rankedIds, setRankedIds] = useState<number[]>([]);
   const [savedIds, setSavedIds] = useState<number[]>([]);
+  const [rankingSources, setRankingSources] = useState<RankingSource[]>([]);
+  const [selectedSourceId, setSelectedSourceId] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [loadingProjects, setLoadingProjects] = useState(true);
   const [loadingApplicants, setLoadingApplicants] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [submittedAt, setSubmittedAt] = useState<string | null>(null);
+  const [submittedByName, setSubmittedByName] = useState<string | null>(null);
+  const [submittedByMe, setSubmittedByMe] = useState(false);
+  const [reloadProject, setReloadProject] = useState(0);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [showCopyModal, setShowCopyModal] = useState(false);
+  const [retryAutosave, setRetryAutosave] = useState(0);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
+  const lastAutosaveKey = useRef("");
 
   const rankedApplicants = useMemo(
     () => rankedIds.map((id) => applicants.find((applicant) => applicant.user_id === id)).filter((item): item is Applicant => Boolean(item)),
@@ -129,11 +153,18 @@ export default function SopRanking() {
     setError("");
     setStatus("");
     setSelectedId(null);
+    setRankingSources([]);
+    setSelectedSourceId(null);
+    setSubmitted(false);
+    setSubmittedAt(null);
+    setSubmittedByName(null);
+    setSubmittedByMe(false);
     Promise.all([
       apiFetch(`/api/mentor/project/${projectId}/sops`),
       apiFetch(`/api/mentor/project/${projectId}/my_rankings`),
+      apiFetch(`/api/mentor/project/${projectId}/ranking_sources`),
     ])
-      .then(([sopData, rankingData]) => {
+      .then(([sopData, rankingData, sourcesData]) => {
         if (!active) return;
         const rows: Applicant[] = (sopData.sops || []).map((row: any) => ({
           user_id: Number(row.user_id),
@@ -151,19 +182,38 @@ export default function SopRanking() {
         setApplicants(rows);
         setRankedIds(ordered);
         setSavedIds(ordered);
+        setSubmitted(Boolean(rankingData.submitted));
+        setSubmittedAt(rankingData.submitted_at || null);
+        setSubmittedByName(rankingData.submitted_by_name || null);
+        setSubmittedByMe(Boolean(rankingData.submitted_by_me));
+        const sources: RankingSource[] = sourcesData.ranking_sources || [];
+        setRankingSources(sources);
+        setSelectedSourceId(sources[0]?.mentor_id ?? null);
         setStatus(`${rows.length} applicant${rows.length === 1 ? "" : "s"} loaded`);
       })
       .catch((err) => active && setError(err.message || "Could not load applicants."))
       .finally(() => active && setLoadingApplicants(false));
     return () => { active = false; };
-  }, [projectId]);
+  }, [projectId, reloadProject]);
+
+  useEffect(() => {
+    if (!projectId || submitted) return;
+    const timer = window.setInterval(() => {
+      apiFetch(`/api/mentor/project/${projectId}/my_rankings`)
+        .then((data) => {
+          if (data.submitted) setReloadProject((value) => value + 1);
+        })
+        .catch(() => {});
+    }, 10000);
+    return () => window.clearInterval(timer);
+  }, [projectId, submitted]);
 
   const startDrag = (event: DragEvent, id: number) => {
     event.dataTransfer.effectAllowed = "move";
     event.dataTransfer.setData("text/plain", String(id));
   };
 
-  const addAtEnd = (event: React.DragEvent) => {
+  const addAtEnd = (event: DragEvent) => {
     event.preventDefault();
     const id = getDraggedId(event);
     if (id && applicants.some((applicant) => applicant.user_id === id)) {
@@ -190,25 +240,86 @@ export default function SopRanking() {
 
   const removeFromRanking = (id: number) => setRankedIds((current) => current.filter((item) => item !== id));
 
-  const saveRanking = useCallback(async () => {
-    if (!projectId || !isDirty) return;
+  useEffect(() => {
+    if (!projectId || loadingApplicants || submitted || !isDirty || saving) return;
+    const snapshot = [...rankedIds];
+    const key = `${projectId}:${snapshot.join(",")}`;
+    if (lastAutosaveKey.current === key) return;
+
+    lastAutosaveKey.current = key;
     setSaving(true);
     setError("");
-    setStatus("Saving ranking…");
+    setStatus("Saving changes automatically…");
+    apiFetch(`/api/mentor/project/${projectId}/rankings`, {
+      method: "POST",
+      body: JSON.stringify({ rankings: snapshot.map((user_id, index) => ({ user_id, rank: index + 1 })) }),
+      keepalive: true,
+    })
+      .then(() => {
+        setSavedIds(snapshot);
+        setStatus("All changes saved");
+      })
+      .catch((err: any) => {
+        setError(err.message || "Could not save the latest ranking changes.");
+        setStatus("Autosave failed");
+        if (err.code === "rankings_already_submitted") setReloadProject((value) => value + 1);
+      })
+      .finally(() => setSaving(false));
+
+    return undefined;
+  }, [projectId, rankedIds, savedIds, isDirty, loadingApplicants, submitted, saving, retryAutosave]);
+
+  const submitRankings = async () => {
+    setSubmitting(true);
+    setError("");
     try {
-      await apiFetch(`/api/mentor/project/${projectId}/rankings`, {
+      const data = await apiFetch(`/api/mentor/project/${projectId}/rankings/submit`, {
         method: "POST",
-        body: JSON.stringify({ rankings: rankedIds.map((user_id, index) => ({ user_id, rank: index + 1 })) }),
+        body: JSON.stringify({}),
       });
-      setSavedIds(rankedIds);
-      setStatus("Ranking saved");
+      setSubmitted(true);
+      setSubmittedAt(data.submitted_at || new Date().toISOString());
+      setSubmittedByName(data.submitted_by_name || null);
+      setSubmittedByMe(Boolean(data.submitted_by_me));
+      setStatus("Rankings permanently submitted");
+      setShowConfirmModal(false);
     } catch (err: any) {
-      setError(err.message || "Could not save the ranking.");
-      setStatus("Changes not saved");
+      setError(err.message || "Could not submit these rankings.");
+      if (err.code === "rankings_already_submitted") setReloadProject((value) => value + 1);
     } finally {
-      setSaving(false);
+      setSubmitting(false);
     }
-  }, [projectId, rankedIds, isDirty]);
+  };
+
+  const handleSubmitClick = () => {
+    if (!rankedIds.length) {
+      setError("Add at least one applicant to your ranking before submitting.");
+      return;
+    }
+    if (saving || isDirty) return;
+    setShowConfirmModal(true);
+  };
+
+  const selectedRankingSource = rankingSources.find((source) => source.mentor_id === selectedSourceId) || null;
+
+  const copyRanking = () => {
+    if (!selectedRankingSource || submitted) return;
+    const applicantIds = new Set(applicants.map((applicant) => applicant.user_id));
+    const copiedIds = [...selectedRankingSource.rankings]
+      .sort((a, b) => (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER))
+      .map((row) => Number(row.student_id))
+      .filter((id) => applicantIds.has(id));
+    if (!copiedIds.length) {
+      setError("That saved ranking has no applicants in the current project list.");
+      setShowCopyModal(false);
+      return;
+    }
+    setRankedIds(copiedIds);
+    setSelectedId(copiedIds[0] ?? null);
+    setError("");
+    setStatus(`Copied ${selectedRankingSource.mentor_name}'s ranking; saving your copy…`);
+    setShowCopyModal(false);
+  };
 
   const currentProject = projects.find((project) => project.id === projectId);
 
@@ -223,13 +334,13 @@ export default function SopRanking() {
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <label className="sr-only" htmlFor="ranking-project">Project</label>
-            <select id="ranking-project" value={projectId ?? ""} onChange={(event) => setProjectId(Number(event.target.value) || null)} disabled={loadingProjects || projects.length === 0} className="min-w-64 rounded-xl border border-white/15 bg-[#180d2a] px-4 py-3 text-sm text-white outline-none focus:border-pink-400">
+            <select id="ranking-project" value={projectId ?? ""} onChange={(event) => setProjectId(Number(event.target.value) || null)} disabled={loadingProjects || projects.length === 0 || saving || isDirty || showConfirmModal || submitting} className="min-w-64 rounded-xl border border-white/15 bg-[#180d2a] px-4 py-3 text-sm text-white outline-none focus:border-pink-400 disabled:opacity-60">
               {loadingProjects && <option value="">Loading projects…</option>}
               {!loadingProjects && projects.length === 0 && <option value="">No projects available</option>}
               {projects.map((project) => <option key={project.id} value={project.id}>{project.project_title}</option>)}
             </select>
-            <button type="button" onClick={saveRanking} disabled={!isDirty || saving || loadingApplicants} className="rounded-xl bg-gradient-to-r from-pink-600 to-purple-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-pink-950/30 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45">
-              {saving ? "Saving…" : isDirty ? "Save ranking" : "Ranking saved"}
+            <button type="button" onClick={handleSubmitClick} disabled={!rankedIds.length || saving || isDirty || submitting || submitted || loadingApplicants} className="rounded-xl bg-gradient-to-r from-pink-600 to-purple-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-pink-950/30 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45">
+              {submitted ? (submittedByMe ? "Rankings submitted" : "Ranking closed") : submitting ? "Submitting…" : "Submit Rankings"}
             </button>
           </div>
         </div>
@@ -240,8 +351,8 @@ export default function SopRanking() {
         <div className="grid gap-4 xl:grid-cols-[minmax(230px,0.9fr)_minmax(320px,1.2fr)_minmax(260px,1fr)]">
           <section className="flex min-h-[640px] flex-col rounded-2xl border border-white/10 bg-[#10091c]/80 p-4 shadow-xl">
             <div className="mb-3 flex items-center justify-between"><div><h2 className="font-bold">Applicants</h2><p className="text-xs text-slate-400">Drag a card into your ranking</p></div><span className="rounded-lg bg-white/5 px-2 py-1 text-xs text-slate-300">{unrankedApplicants.length}</span></div>
-            <div className="flex-1 space-y-2 overflow-y-auto pr-1" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { const id = getDraggedId(event); if (rankedIds.includes(id)) removeFromRanking(id); }}>
-              {loadingApplicants ? <p className="py-8 text-center text-sm text-slate-400">Loading applicants…</p> : unrankedApplicants.length === 0 ? <p className="rounded-xl border border-dashed border-white/10 p-5 text-center text-sm text-slate-500">All applicants are ranked.</p> : unrankedApplicants.map((applicant) => <ApplicantCard key={applicant.user_id} applicant={applicant} selected={selectedId === applicant.user_id} onSelect={() => setSelectedId(applicant.user_id)} onDragStart={(event) => startDrag(event, applicant.user_id)} />)}
+            <div className="flex-1 space-y-2 overflow-y-auto pr-1" onDragOver={!submitted ? (event) => event.preventDefault() : undefined} onDrop={!submitted ? (event) => { const id = getDraggedId(event); if (rankedIds.includes(id)) removeFromRanking(id); } : undefined}>
+              {loadingApplicants ? <p className="py-8 text-center text-sm text-slate-400">Loading applicants…</p> : unrankedApplicants.length === 0 ? <p className="rounded-xl border border-dashed border-white/10 p-5 text-center text-sm text-slate-500">All applicants are ranked.</p> : unrankedApplicants.map((applicant) => <ApplicantCard key={applicant.user_id} applicant={applicant} selected={selectedId === applicant.user_id} onSelect={() => setSelectedId(applicant.user_id)} onDragStart={(event) => startDrag(event, applicant.user_id)} disabled={submitted} />)}
             </div>
             <p className="mt-3 border-t border-white/10 pt-3 text-[11px] text-slate-500">Mentee preference is the applicant’s choice order for projects.</p>
           </section>
@@ -254,15 +365,56 @@ export default function SopRanking() {
             </article>
           </section>
 
-          <section className="flex min-h-[640px] flex-col rounded-2xl border border-purple-400/20 bg-[#10091c]/80 p-4 shadow-xl" onDragOver={(event) => event.preventDefault()} onDrop={addAtEnd}>
-            <div className="mb-3 flex items-center justify-between"><div><h2 className="font-bold">Your ranking</h2><p className="text-xs text-slate-400">Drag to reorder · drop applicants here to add</p></div><span className="rounded-lg bg-purple-500/10 px-2 py-1 text-xs text-purple-200">{rankedApplicants.length}</span></div>
+          <section className="flex min-h-[640px] flex-col rounded-2xl border border-purple-400/20 bg-[#10091c]/80 p-4 shadow-xl" onDragOver={!submitted ? (event) => event.preventDefault() : undefined} onDrop={!submitted ? addAtEnd : undefined}>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold">{submitted && !submittedByMe ? "Final ranking" : "Your ranking"}</h2><p className="text-xs text-slate-400">{submitted ? (submittedByMe ? "Final ranking submitted" : `${submittedByName || "Your co-mentor"} submitted the final ranking`) : "Drag to reorder · drop applicants here to add"}</p></div><div className="flex items-center gap-2">{rankingSources.length > 0 && !submitted && <button type="button" onClick={() => setShowCopyModal(true)} disabled={loadingApplicants || saving || isDirty || submitting} className="rounded-lg border border-purple-300/25 bg-purple-500/10 px-2.5 py-1.5 text-xs font-semibold text-purple-200 transition hover:bg-purple-500/20 disabled:cursor-not-allowed disabled:opacity-45">Copy mentor ranking</button>}<span className="rounded-lg bg-purple-500/10 px-2 py-1 text-xs text-purple-200">{rankedApplicants.length}</span></div></div>
             <div className="flex-1 space-y-2 overflow-y-auto pr-1">
-              {loadingApplicants ? <p className="py-8 text-center text-sm text-slate-400">Loading ranking…</p> : rankedApplicants.length === 0 ? <div className="rounded-xl border border-dashed border-purple-300/20 p-6 text-center text-sm text-slate-400">Drop an applicant here to start your ranking.</div> : rankedApplicants.map((applicant, index) => <ApplicantCard key={applicant.user_id} applicant={applicant} selected={selectedId === applicant.user_id} mentorRank={index + 1} onSelect={() => setSelectedId(applicant.user_id)} onDragStart={(event) => startDrag(event, applicant.user_id)} onDrop={(event) => placeBefore(event, applicant.user_id)} onRemove={() => removeFromRanking(applicant.user_id)} />)}
+              {loadingApplicants ? <p className="py-8 text-center text-sm text-slate-400">Loading ranking…</p> : rankedApplicants.length === 0 ? <div className="rounded-xl border border-dashed border-purple-300/20 p-6 text-center text-sm text-slate-400">Drop an applicant here to start your ranking.</div> : rankedApplicants.map((applicant, index) => <ApplicantCard key={applicant.user_id} applicant={applicant} selected={selectedId === applicant.user_id} mentorRank={index + 1} onSelect={() => setSelectedId(applicant.user_id)} onDragStart={(event) => startDrag(event, applicant.user_id)} onDrop={(event) => placeBefore(event, applicant.user_id)} onRemove={!submitted ? () => removeFromRanking(applicant.user_id) : undefined} disabled={submitted} />)}
             </div>
-            <div aria-live="polite" className={`mt-3 border-t border-white/10 pt-3 text-xs ${isDirty ? "text-amber-200" : "text-emerald-300"}`}>{isDirty ? "Unsaved ranking changes" : status}</div>
+            <div aria-live="polite" className={`mt-3 border-t border-white/10 pt-3 text-xs ${submitted ? "text-emerald-300" : saving || isDirty ? "text-amber-200" : "text-slate-300"}`}>
+              {submitted ? `Permanently submitted${submittedAt ? ` · ${new Date(submittedAt).toLocaleString()}` : ""}` : saving ? "Saving ranking automatically…" : isDirty ? "Changes waiting to save" : status}
+              {!submitted && isDirty && error && <button type="button" className="ml-2 font-semibold text-pink-300 underline" onClick={() => { lastAutosaveKey.current = ""; setRetryAutosave((count) => count + 1); }}>Retry autosave</button>}
+            </div>
           </section>
         </div>
       </div>
+      <AnimatePresence>
+        {showCopyModal && selectedRankingSource && (
+          <div className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+            <motion.div initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.92 }} className="w-full max-w-md space-y-5 rounded-2xl border border-purple-400/30 bg-[#21162d] p-6 shadow-2xl sm:p-8">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-amber-400/30 bg-amber-500/15 text-amber-300">
+                <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+              </div>
+              <div className="text-center">
+                <h2 className="text-xl font-bold text-white">Copy another mentor’s ranking?</h2>
+                <p className="mt-2 text-sm leading-relaxed text-slate-300">Your constructed ranking will be replaced and lost once the copied ranking is applied. The copied order will then autosave under your account.</p>
+              </div>
+              {rankingSources.length > 1 && <div><label htmlFor="ranking-source" className="mb-1.5 block text-xs font-semibold text-slate-300">Copy ranking from</label><select id="ranking-source" value={selectedSourceId ?? ""} onChange={(event) => setSelectedSourceId(Number(event.target.value) || null)} className="w-full rounded-xl border border-white/15 bg-[#180d2a] px-3 py-2.5 text-sm text-white outline-none focus:border-pink-400">{rankingSources.map((source) => <option key={source.mentor_id} value={source.mentor_id}>{source.mentor_name} · {source.role}{source.submitted ? " · Final" : " · Saved"}</option>)}</select></div>}
+              {rankingSources.length === 1 && <p className="text-center text-sm text-purple-200">{selectedRankingSource.mentor_name} · {selectedRankingSource.role}{selectedRankingSource.submitted ? " · Final submission" : " · Saved draft"}</p>}
+              <div className="flex gap-3">
+                <button type="button" onClick={() => setShowCopyModal(false)} className="flex-1 rounded-xl bg-white/10 px-4 py-3 text-sm font-medium text-slate-200 transition hover:bg-white/15">Cancel</button>
+                <button type="button" onClick={copyRanking} disabled={!selectedRankingSource} className="flex-1 rounded-xl bg-gradient-to-r from-pink-500 to-purple-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-pink-500/20 transition hover:brightness-110 disabled:opacity-50">Copy ranking</button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+        {showConfirmModal && (
+          <div className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+            <motion.div initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.92 }} className="w-full max-w-md space-y-5 rounded-2xl border border-purple-400/30 bg-[#21162d] p-6 shadow-2xl sm:p-8">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-amber-400/30 bg-amber-500/15 text-amber-300">
+                <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+              </div>
+              <div className="text-center">
+                <h2 className="text-xl font-bold text-white">Submit final rankings?</h2>
+                <p className="mt-2 text-sm leading-relaxed text-slate-300">Submitting for <strong>{currentProject?.project_title}</strong> is permanent. Your ranking will be locked and cannot be changed after submission.</p>
+              </div>
+              <div className="flex gap-3">
+                <button type="button" onClick={() => setShowConfirmModal(false)} disabled={submitting} className="flex-1 rounded-xl bg-white/10 px-4 py-3 text-sm font-medium text-slate-200 transition hover:bg-white/15 disabled:opacity-50">Go back</button>
+                <button type="button" onClick={submitRankings} disabled={submitting} className="flex-1 rounded-xl bg-gradient-to-r from-pink-500 to-purple-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-pink-500/20 transition hover:brightness-110 disabled:opacity-50">{submitting ? "Submitting…" : "Yes, submit final"}</button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </section>
   );
 }
