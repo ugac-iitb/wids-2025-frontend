@@ -52,6 +52,36 @@ const apiFetch = async (path: string, init: RequestInit = {}) => {
 
 const getDraggedId = (event: DragEvent) => Number(event.dataTransfer.getData("text/plain"));
 
+const validateWhatsappLink = (raw: string): { normalized: string; error: string } => {
+  const trimmed = (raw || "").trim();
+  if (!trimmed) {
+    return { normalized: "", error: "WhatsApp group link is required before submitting." };
+  }
+  const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(candidate);
+    const host = parsed.hostname.toLowerCase();
+    const validHost =
+      host === "chat.whatsapp.com" ||
+      host === "wa.me" ||
+      host === "www.whatsapp.com" ||
+      host === "api.whatsapp.com" ||
+      host.endsWith(".whatsapp.com");
+    if (!validHost || !parsed.pathname.replace(/\//g, "")) {
+      return {
+        normalized: "",
+        error: "Please enter a valid WhatsApp group invite link (e.g. https://chat.whatsapp.com/...).",
+      };
+    }
+    return { normalized: candidate, error: "" };
+  } catch {
+    return {
+      normalized: "",
+      error: "Please enter a valid WhatsApp group invite link (e.g. https://chat.whatsapp.com/...).",
+    };
+  }
+};
+
 type DropTarget =
   | { kind: "ranked-card"; targetId: number; dropAfter: boolean }
   | { kind: "ranked-zone" }
@@ -177,6 +207,10 @@ export default function SopRanking() {
   const [retryAutosave, setRetryAutosave] = useState(0);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
+  const [whatsappLink, setWhatsappLink] = useState("");
+  const [savedWhatsappLink, setSavedWhatsappLink] = useState("");
+  const [savingWhatsapp, setSavingWhatsapp] = useState(false);
+  const [whatsappError, setWhatsappError] = useState("");
   const [desktopDragId, setDesktopDragId] = useState<number | null>(null);
   const [desktopDropTarget, setDesktopDropTarget] = useState<DropTarget>(null);
   const [touchDragId, setTouchDragId] = useState<number | null>(null);
@@ -184,6 +218,7 @@ export default function SopRanking() {
   const activeDragId = desktopDragId ?? touchDragId;
   const activeDropTarget = desktopDropTarget ?? touchDropTarget;
   const lastAutosaveKey = useRef("");
+  const whatsappInputRef = useRef<HTMLInputElement | null>(null);
   const touchCleanupRef = useRef<(() => void) | null>(null);
   const suppressClickIdRef = useRef<number | null>(null);
   const unrankedSectionRef = useRef<HTMLElement | null>(null);
@@ -228,6 +263,9 @@ export default function SopRanking() {
     setSubmittedAt(null);
     setSubmittedByName(null);
     setSubmittedByMe(false);
+    setWhatsappLink("");
+    setSavedWhatsappLink("");
+    setWhatsappError("");
     Promise.all([
       apiFetch(`/api/mentor/project/${projectId}/sops`),
       apiFetch(`/api/mentor/project/${projectId}/my_rankings`),
@@ -255,6 +293,9 @@ export default function SopRanking() {
         setSubmittedAt(rankingData.submitted_at || null);
         setSubmittedByName(rankingData.submitted_by_name || null);
         setSubmittedByMe(Boolean(rankingData.submitted_by_me));
+        const loadedWhatsapp = rankingData.whatsapp_link || "";
+        setWhatsappLink(loadedWhatsapp);
+        setSavedWhatsappLink(loadedWhatsapp);
         const sources: RankingSource[] = sourcesData.ranking_sources || [];
         setRankingSources(sources);
         setSelectedSourceId(sources[0]?.mentor_id ?? null);
@@ -596,22 +637,64 @@ export default function SopRanking() {
     return undefined;
   }, [projectId, rankedIds, savedIds, isDirty, loadingApplicants, submitted, saving, retryAutosave]);
 
+  useEffect(() => {
+    if (!projectId || loadingApplicants || submitted) return;
+    const trimmed = whatsappLink.trim();
+    const check = trimmed ? validateWhatsappLink(trimmed) : { normalized: "", error: "" };
+    if (trimmed && check.error) return;
+    if (check.normalized === savedWhatsappLink) return;
+
+    const timer = window.setTimeout(() => {
+      setSavingWhatsapp(true);
+      apiFetch(`/api/mentor/project/${projectId}/whatsapp`, {
+        method: "POST",
+        body: JSON.stringify({ whatsapp_link: check.normalized }),
+      })
+        .then((data) => {
+          setSavedWhatsappLink(data.whatsapp_link || "");
+          setWhatsappError("");
+        })
+        .catch((err: any) => {
+          setWhatsappError(err.message || "Could not save WhatsApp link.");
+          if (err.code === "rankings_already_submitted") setReloadProject((value) => value + 1);
+        })
+        .finally(() => setSavingWhatsapp(false));
+    }, 550);
+
+    return () => window.clearTimeout(timer);
+  }, [projectId, whatsappLink, savedWhatsappLink, loadingApplicants, submitted]);
+
   const submitRankings = async () => {
+    const check = validateWhatsappLink(whatsappLink);
+    if (check.error) {
+      setWhatsappError(check.error);
+      setError(check.error);
+      setShowConfirmModal(false);
+      return;
+    }
     setSubmitting(true);
     setError("");
+    setWhatsappError("");
     try {
       const data = await apiFetch(`/api/mentor/project/${projectId}/rankings/submit`, {
         method: "POST",
-        body: JSON.stringify({}),
+        body: JSON.stringify({ whatsapp_link: check.normalized }),
       });
       setSubmitted(true);
       setSubmittedAt(data.submitted_at || new Date().toISOString());
       setSubmittedByName(data.submitted_by_name || null);
       setSubmittedByMe(Boolean(data.submitted_by_me));
+      const confirmedLink = data.whatsapp_link || check.normalized;
+      setWhatsappLink(confirmedLink);
+      setSavedWhatsappLink(confirmedLink);
       setStatus("Rankings permanently submitted");
       setShowConfirmModal(false);
     } catch (err: any) {
       setError(err.message || "Could not submit these rankings.");
+      if (err.code === "whatsapp_link_required") {
+        setWhatsappError(err.message);
+        setShowConfirmModal(false);
+      }
       if (err.code === "rankings_already_submitted") setReloadProject((value) => value + 1);
     } finally {
       setSubmitting(false);
@@ -623,7 +706,17 @@ export default function SopRanking() {
       setError("Add at least one applicant to your ranking before submitting.");
       return;
     }
-    if (saving || isDirty) return;
+    const check = validateWhatsappLink(whatsappLink);
+    if (check.error) {
+      setWhatsappError(check.error);
+      setError(check.error);
+      whatsappInputRef.current?.focus();
+      whatsappInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    if (saving || isDirty || savingWhatsapp) return;
+    setWhatsappError("");
+    setError("");
     setShowConfirmModal(true);
   };
 
@@ -666,13 +759,84 @@ export default function SopRanking() {
               {!loadingProjects && projects.length === 0 && <option value="">No projects available</option>}
               {projects.map((project) => <option key={project.id} value={project.id}>{project.project_title}</option>)}
             </select>
-            <button type="button" onClick={handleSubmitClick} disabled={!rankedIds.length || saving || isDirty || submitting || submitted || loadingApplicants} className="rounded-xl bg-gradient-to-r from-pink-600 to-purple-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-pink-950/30 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45">
+            <button type="button" onClick={handleSubmitClick} disabled={!rankedIds.length || saving || isDirty || savingWhatsapp || submitting || submitted || loadingApplicants} className="rounded-xl bg-gradient-to-r from-pink-600 to-purple-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-pink-950/30 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45">
               {submitted ? (submittedByMe ? "Rankings submitted" : "Ranking closed") : submitting ? "Submitting…" : "Submit Rankings"}
             </button>
           </div>
         </div>
 
-        {currentProject && <div className="mb-5 flex flex-wrap items-center gap-2 text-xs text-slate-300"><span className="rounded-full border border-pink-400/25 bg-pink-500/10 px-3 py-1.5 text-pink-200">{currentProject.project_title}</span>{currentProject.project_domain_1 && <span className="rounded-full border border-white/10 px-3 py-1.5">{currentProject.project_domain_1}</span>}<span>{applicants.length} applicants</span></div>}
+        {currentProject && <div className="mb-4 flex flex-wrap items-center gap-2 text-xs text-slate-300"><span className="rounded-full border border-pink-400/25 bg-pink-500/10 px-3 py-1.5 text-pink-200">{currentProject.project_title}</span>{currentProject.project_domain_1 && <span className="rounded-full border border-white/10 px-3 py-1.5">{currentProject.project_domain_1}</span>}<span>{applicants.length} applicants</span></div>}
+        {currentProject && (
+          <div className={`mb-5 rounded-2xl border p-4 ${whatsappError ? "border-red-400/60 bg-red-950/20" : "border-white/10 bg-[#10091c]/80"}`}>
+            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <label htmlFor="project-whatsapp-link" className="text-sm font-bold text-white">
+                    Project WhatsApp Group Link <span className="text-pink-400">*</span>
+                  </label>
+                  {submitted ? (
+                    <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                      Locked with submission
+                    </span>
+                  ) : !validateWhatsappLink(whatsappLink).error && whatsappLink.trim() === savedWhatsappLink && savedWhatsappLink ? (
+                    <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                      Saved
+                    </span>
+                  ) : savingWhatsapp ? (
+                    <span className="rounded-full border border-amber-400/30 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200">
+                      Saving…
+                    </span>
+                  ) : (
+                    <span className="rounded-full border border-pink-400/30 bg-pink-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-pink-200">
+                      Mandatory before submitting
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-xs text-slate-400">
+                  Create a WhatsApp group for your selected mentees and paste its invite link (<span className="text-slate-300">https://chat.whatsapp.com/...</span>). Shared between primary &amp; co-mentor.
+                </p>
+              </div>
+              <div className="w-full md:max-w-md">
+                {submitted ? (
+                  whatsappLink ? (
+                    <a
+                      href={whatsappLink}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="block truncate rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-2.5 text-sm font-medium text-emerald-200 underline hover:text-emerald-100"
+                    >
+                      {whatsappLink}
+                    </a>
+                  ) : (
+                    <span className="text-xs text-slate-400">No WhatsApp link recorded.</span>
+                  )
+                ) : (
+                  <input
+                    ref={whatsappInputRef}
+                    id="project-whatsapp-link"
+                    type="url"
+                    value={whatsappLink}
+                    onChange={(event) => {
+                      setWhatsappLink(event.target.value);
+                      if (whatsappError) setWhatsappError("");
+                    }}
+                    onBlur={() => {
+                      if (whatsappLink.trim()) {
+                        const check = validateWhatsappLink(whatsappLink);
+                        if (check.error) setWhatsappError(check.error);
+                      }
+                    }}
+                    placeholder="https://chat.whatsapp.com/..."
+                    className={`w-full rounded-xl border bg-[#180d2a] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 outline-none focus:border-pink-400 ${
+                      whatsappError ? "border-red-400" : "border-white/15"
+                    }`}
+                  />
+                )}
+                {whatsappError && !submitted && <p className="mt-1.5 text-xs font-medium text-red-300">{whatsappError}</p>}
+              </div>
+            </div>
+          </div>
+        )}
         {error && <div role="alert" className="mb-4 rounded-xl border border-red-400/30 bg-red-950/40 px-4 py-3 text-sm text-red-200">{error}</div>}
 
         <div className="grid gap-4 xl:grid-cols-[minmax(230px,0.9fr)_minmax(320px,1.2fr)_minmax(260px,1fr)]">
@@ -804,6 +968,7 @@ export default function SopRanking() {
               <div className="text-center">
                 <h2 className="text-xl font-bold text-white">Submit final rankings?</h2>
                 <p className="mt-2 text-sm leading-relaxed text-slate-300">Submitting for <strong>{currentProject?.project_title}</strong> is permanent. Your ranking will be locked and cannot be changed after submission.</p>
+                <p className="mt-2 truncate rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-emerald-200">WhatsApp group: {validateWhatsappLink(whatsappLink).normalized}</p>
               </div>
               <div className="flex gap-3">
                 <button type="button" onClick={() => setShowConfirmModal(false)} disabled={submitting} className="flex-1 rounded-xl bg-white/10 px-4 py-3 text-sm font-medium text-slate-200 transition hover:bg-white/15 disabled:opacity-50">Go back</button>
