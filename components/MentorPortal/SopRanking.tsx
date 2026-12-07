@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type TouchEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { API_URL } from "@/lib/constants";
+import { SOP_RANKING_CLOSED_MESSAGE, useSopRankingWindow } from "@/lib/registrationWindow";
+import { RegistrationCountdownBanner } from "@/components/Wishlist/RegistrationStatusNotice";
 
 type Project = {
   id: number;
@@ -235,6 +237,8 @@ export default function SopRanking() {
     () => applicants.filter((applicant) => !rankedIds.includes(applicant.user_id)),
     [applicants, rankedIds],
   );
+  const sopWindow = useSopRankingWindow();
+  const isLocked = submitted || sopWindow.isClosed;
   const selectedApplicant = applicants.find((applicant) => applicant.user_id === selectedId) || null;
   const isDirty = rankedIds.length !== savedIds.length || rankedIds.some((id, index) => id !== savedIds[index]);
   const currentProject = projects.find((project) => project.id === projectId);
@@ -432,7 +436,7 @@ export default function SopRanking() {
 
   const startTouchHold = useCallback(
     (event: TouchEvent<HTMLDivElement>, id: number) => {
-      if (submitted || loadingApplicants) return;
+      if (isLocked || loadingApplicants) return;
       const target = event.target as HTMLElement | null;
       if (target?.closest("[data-no-drag]")) return;
       if (event.touches.length !== 1) return;
@@ -632,11 +636,11 @@ export default function SopRanking() {
       window.addEventListener("touchend", onWindowTouchEnd);
       window.addEventListener("touchcancel", onWindowTouchCancel);
     },
-    [insertApplicantAt, loadingApplicants, removeFromRanking, submitted],
+    [insertApplicantAt, isLocked, loadingApplicants, removeFromRanking],
   );
 
   useEffect(() => {
-    if (!projectId || loadingApplicants || submitted || !isDirty || saving) return;
+    if (!projectId || loadingApplicants || isLocked || !isDirty || saving) return;
     const snapshot = [...rankedIds];
     const key = `${projectId}:${snapshot.join(",")}`;
     if (lastAutosaveKey.current === key) return;
@@ -662,10 +666,10 @@ export default function SopRanking() {
       .finally(() => setSaving(false));
 
     return undefined;
-  }, [projectId, rankedIds, savedIds, isDirty, loadingApplicants, submitted, saving, retryAutosave]);
+  }, [projectId, rankedIds, savedIds, isDirty, loadingApplicants, isLocked, saving, retryAutosave]);
 
   useEffect(() => {
-    if (!projectId || loadingApplicants || submitted) return;
+    if (!projectId || loadingApplicants || isLocked) return;
     const trimmed = whatsappLink.trim();
     const check = trimmed ? validateWhatsappLink(trimmed) : { normalized: "", error: "" };
     if (trimmed && check.error) return;
@@ -689,9 +693,14 @@ export default function SopRanking() {
     }, 550);
 
     return () => window.clearTimeout(timer);
-  }, [projectId, whatsappLink, savedWhatsappLink, loadingApplicants, submitted]);
+  }, [projectId, whatsappLink, savedWhatsappLink, loadingApplicants, isLocked]);
 
   const submitRankings = async () => {
+    if (sopWindow.isClosed) {
+      setError(SOP_RANKING_CLOSED_MESSAGE);
+      setShowConfirmModal(false);
+      return;
+    }
     const check = validateWhatsappLink(whatsappLink);
     if (check.error) {
       setWhatsappError(check.error);
@@ -729,6 +738,10 @@ export default function SopRanking() {
   };
 
   const handleSubmitClick = () => {
+    if (sopWindow.isClosed) {
+      setError(SOP_RANKING_CLOSED_MESSAGE);
+      return;
+    }
     if (!rankedIds.length) {
       setError("Add at least one applicant to your ranking before submitting.");
       return;
@@ -759,7 +772,7 @@ export default function SopRanking() {
   const selectedRankingSource = rankingSources.find((source) => source.mentor_id === selectedSourceId) || null;
 
   const copyRanking = () => {
-    if (!selectedRankingSource || submitted) return;
+    if (!selectedRankingSource || isLocked) return;
     const applicantIds = new Set(applicants.map((applicant) => applicant.user_id));
     let copiedIds = [...selectedRankingSource.rankings]
       .sort((a, b) => (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER))
@@ -796,11 +809,27 @@ export default function SopRanking() {
               {!loadingProjects && projects.length === 0 && <option value="">No projects available</option>}
               {projects.map((project) => <option key={project.id} value={project.id}>{project.project_title}</option>)}
             </select>
-            <button type="button" onClick={handleSubmitClick} disabled={!rankedIds.length || saving || isDirty || savingWhatsapp || submitting || submitted || loadingApplicants} className="rounded-xl bg-gradient-to-r from-pink-600 to-purple-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-pink-950/30 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45">
-              {submitted ? (submittedByMe ? "Rankings submitted" : "Ranking closed") : submitting ? "Submitting…" : "Submit Rankings"}
+            <button type="button" onClick={handleSubmitClick} disabled={!rankedIds.length || saving || isDirty || savingWhatsapp || submitting || isLocked || loadingApplicants} className="rounded-xl bg-gradient-to-r from-pink-600 to-purple-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-pink-950/30 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45">
+              {submitted ? (submittedByMe ? "Rankings submitted" : "Ranking closed") : sopWindow.isClosed ? "Ranking closed" : submitting ? "Submitting…" : "Submit Rankings"}
             </button>
           </div>
         </div>
+
+        {!submitted && sopWindow.isTimerActive && (
+          <div className="mb-5">
+            <RegistrationCountdownBanner
+              formattedRemaining={sopWindow.formattedRemaining}
+              deadlineLabel={sopWindow.deadlineLabel}
+              message={`Mentor SOP ranking closes at ${sopWindow.deadlineLabel}`}
+              compact
+            />
+          </div>
+        )}
+        {!submitted && sopWindow.isClosed && (
+          <div role="alert" className="mb-5 rounded-2xl border border-pink-500/40 bg-pink-950/30 px-4 py-3 text-sm font-semibold text-pink-200">
+            {SOP_RANKING_CLOSED_MESSAGE} (closed at {sopWindow.deadlineLabel}). Submissions and edits are now locked.
+          </div>
+        )}
 
         {currentProject && <div className="mb-4 flex flex-wrap items-center gap-2 text-xs text-slate-300"><span className="rounded-full border border-pink-400/25 bg-pink-500/10 px-3 py-1.5 text-pink-200">{currentProject.project_title}</span>{currentProject.project_domain_1 && <span className="rounded-full border border-white/10 px-3 py-1.5">{currentProject.project_domain_1}</span>}<span>{applicants.length} applicants</span></div>}
         {currentProject && (
@@ -813,6 +842,10 @@ export default function SopRanking() {
                 {submitted ? (
                   <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
                     Locked with submission
+                  </span>
+                ) : sopWindow.isClosed ? (
+                  <span className="rounded-full border border-pink-400/30 bg-pink-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-pink-200">
+                    Closed
                   </span>
                 ) : !validateWhatsappLink(whatsappLink).error && whatsappLink.trim() === savedWhatsappLink && savedWhatsappLink ? (
                   <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
@@ -828,7 +861,7 @@ export default function SopRanking() {
                   </span>
                 )}
               </div>
-              {submitted ? (
+              {isLocked ? (
                 whatsappLink ? (
                   <a
                     href={whatsappLink}
@@ -910,11 +943,11 @@ export default function SopRanking() {
               className={`flex-1 space-y-2 overflow-y-auto pr-1 rounded-xl transition ${
                 activeDropTarget?.kind === "unranked-zone" ? "ring-2 ring-pink-400/60 bg-pink-500/5" : ""
               }`}
-              onDragOver={!submitted ? (event) => {
+              onDragOver={!isLocked ? (event) => {
                 event.preventDefault();
                 setDesktopDropTarget((prev) => (prev?.kind === "unranked-zone" ? prev : { kind: "unranked-zone" }));
               } : undefined}
-              onDrop={!submitted ? (event) => {
+              onDrop={!isLocked ? (event) => {
                 event.preventDefault();
                 const id = getDraggedId(event);
                 clearDesktopDrag();
@@ -931,7 +964,7 @@ export default function SopRanking() {
                   onDragStart={(event) => startDrag(event, applicant.user_id)}
                   onDragEnd={clearDesktopDrag}
                   onTouchStart={(event) => startTouchHold(event, applicant.user_id)}
-                  disabled={submitted}
+                  disabled={isLocked}
                 />
               ))}
             </motion.div>
@@ -952,13 +985,13 @@ export default function SopRanking() {
             className={`flex min-h-[640px] flex-col rounded-2xl border bg-[#10091c]/80 p-4 shadow-xl transition ${
               activeDropTarget?.kind === "ranked-zone" ? "border-pink-400/70 ring-1 ring-pink-400/40 bg-pink-500/5" : "border-purple-400/20"
             }`}
-            onDragOver={!submitted ? (event) => {
+            onDragOver={!isLocked ? (event) => {
               event.preventDefault();
               setDesktopDropTarget((prev) => (prev?.kind === "ranked-zone" ? prev : { kind: "ranked-zone" }));
             } : undefined}
-            onDrop={!submitted ? addAtEnd : undefined}
+            onDrop={!isLocked ? addAtEnd : undefined}
           >
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold">{submitted && !submittedByMe ? "Final ranking" : "Your ranking"}</h2><p className="text-xs text-slate-400">{submitted ? (submittedByMe ? "Final ranking submitted" : `${submittedByName || "Your co-mentor"} submitted the final ranking`) : "Drag to reorder · drop applicants here to add"}</p></div><div className="flex items-center gap-2">{rankingSources.length > 0 && !submitted && <button type="button" onClick={() => setShowCopyModal(true)} disabled={loadingApplicants || saving || isDirty || submitting} className="rounded-lg border border-purple-300/25 bg-purple-500/10 px-2.5 py-1.5 text-xs font-semibold text-purple-200 transition hover:bg-purple-500/20 disabled:cursor-not-allowed disabled:opacity-45">Copy mentor ranking</button>}<span className="rounded-lg bg-purple-500/10 px-2 py-1 text-xs text-purple-200">{requiredRankings !== null ? `${rankedApplicants.length} / ${requiredRankings}` : rankedApplicants.length}</span></div></div>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold">{submitted && !submittedByMe ? "Final ranking" : "Your ranking"}</h2><p className="text-xs text-slate-400">{submitted ? (submittedByMe ? "Final ranking submitted" : `${submittedByName || "Your co-mentor"} submitted the final ranking`) : sopWindow.isClosed ? "Ranking deadline has passed" : "Drag to reorder · drop applicants here to add"}</p></div><div className="flex items-center gap-2">{rankingSources.length > 0 && !isLocked && <button type="button" onClick={() => setShowCopyModal(true)} disabled={loadingApplicants || saving || isDirty || submitting} className="rounded-lg border border-purple-300/25 bg-purple-500/10 px-2.5 py-1.5 text-xs font-semibold text-purple-200 transition hover:bg-purple-500/20 disabled:cursor-not-allowed disabled:opacity-45">Copy mentor ranking</button>}<span className="rounded-lg bg-purple-500/10 px-2 py-1 text-xs text-purple-200">{requiredRankings !== null ? `${rankedApplicants.length} / ${requiredRankings}` : rankedApplicants.length}</span></div></div>
             <motion.div layout className="flex-1 space-y-2 overflow-y-auto pr-1">
               {loadingApplicants ? <p className="py-8 text-center text-sm text-slate-400">Loading ranking…</p> : rankedApplicants.length === 0 ? <div className="rounded-xl border border-dashed border-purple-300/20 p-6 text-center text-sm text-slate-400">Drop an applicant here to start your ranking.</div> : rankedApplicants.map((applicant, index) => {
                 const isTarget = activeDropTarget?.kind === "ranked-card" && activeDropTarget.targetId === applicant.user_id && activeDragId !== applicant.user_id;
@@ -983,15 +1016,15 @@ export default function SopRanking() {
                     onDrop={(event) => placeBefore(event, applicant.user_id)}
                     onDragEnd={clearDesktopDrag}
                     onTouchStart={(event) => startTouchHold(event, applicant.user_id)}
-                    onRemove={!submitted ? () => removeFromRanking(applicant.user_id) : undefined}
-                    disabled={submitted}
+                    onRemove={!isLocked ? () => removeFromRanking(applicant.user_id) : undefined}
+                    disabled={isLocked}
                   />
                 );
               })}
             </motion.div>
-            <div aria-live="polite" className={`mt-3 border-t border-white/10 pt-3 text-xs ${submitted ? "text-emerald-300" : saving || isDirty ? "text-amber-200" : "text-slate-300"}`}>
-              {submitted ? `Permanently submitted${submittedAt ? ` · ${new Date(submittedAt).toLocaleString()}` : ""}` : saving ? "Saving ranking automatically…" : isDirty ? "Changes waiting to save" : status}
-              {!submitted && isDirty && error && <button type="button" className="ml-2 font-semibold text-pink-300 underline" onClick={() => { lastAutosaveKey.current = ""; setRetryAutosave((count) => count + 1); }}>Retry autosave</button>}
+            <div aria-live="polite" className={`mt-3 border-t border-white/10 pt-3 text-xs ${submitted ? "text-emerald-300" : sopWindow.isClosed ? "text-pink-300" : saving || isDirty ? "text-amber-200" : "text-slate-300"}`}>
+              {submitted ? `Permanently submitted${submittedAt ? ` · ${new Date(submittedAt).toLocaleString()}` : ""}` : sopWindow.isClosed ? "Ranking deadline passed" : saving ? "Saving ranking automatically…" : isDirty ? "Changes waiting to save" : status}
+              {!isLocked && isDirty && error && <button type="button" className="ml-2 font-semibold text-pink-300 underline" onClick={() => { lastAutosaveKey.current = ""; setRetryAutosave((count) => count + 1); }}>Retry autosave</button>}
             </div>
           </section>
         </div>

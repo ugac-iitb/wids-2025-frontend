@@ -4,12 +4,31 @@ import { useEffect, useState } from "react";
 import { API_URL, MENTEE_REGISTRATION_OPEN, MENTOR_SOP_RANKING } from "./constants";
 
 export const DEADLINE_DATE_ENV =
-  process.env.NEXT_PUBLIC_DATE || process.env.DATE || "05,12,2026";
+  process.env.NEXT_PUBLIC_DATE_MENTEE ||
+  process.env.DATE_MENTEE ||
+  process.env.NEXT_PUBLIC_DATE ||
+  process.env.DATE ||
+  "05,12,2026";
 export const DEADLINE_TIME_IST_ENV =
-  process.env.NEXT_PUBLIC_TIME_IST || process.env.TIME_IST || "23,59";
+  process.env.NEXT_PUBLIC_TIME_IST_MENTEE ||
+  process.env.TIME_IST_MENTEE ||
+  process.env.NEXT_PUBLIC_TIME_IST ||
+  process.env.TIME_IST ||
+  "23,59";
+
+export const SOP_RANKING_DATE_ENV =
+  process.env.NEXT_PUBLIC_DATE_SOP_RANKING || process.env.DATE_SOP_RANKING || "07,12,2026";
+export const SOP_RANKING_TIME_IST_ENV =
+  process.env.NEXT_PUBLIC_TIME_IST_SOP_RANKNIG ||
+  process.env.TIME_IST_SOP_RANKNIG ||
+  process.env.NEXT_PUBLIC_TIME_IST_SOP_RANKING ||
+  process.env.TIME_IST_SOP_RANKING ||
+  "11,59";
 
 export const REGISTRATION_CLOSED_MESSAGE =
   "The mentee registerations for WiDS 6.0 are closed";
+export const SOP_RANKING_CLOSED_MESSAGE =
+  "Mentor SOP ranking for WiDS 6.0 is closed";
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
@@ -54,6 +73,14 @@ const DEFAULT_DEADLINE_MS = process.env.NEXT_PUBLIC_REGISTRATION_DEADLINE
 const DEFAULT_TIMER_START_MS = process.env.NEXT_PUBLIC_TIMER_START
   ? Date.parse(process.env.NEXT_PUBLIC_TIMER_START)
   : DEFAULT_DEADLINE_MS - ONE_HOUR_MS;
+
+const DEFAULT_SOP_DEADLINE_MS = process.env.NEXT_PUBLIC_SOP_RANKING_DEADLINE
+  ? Date.parse(process.env.NEXT_PUBLIC_SOP_RANKING_DEADLINE)
+  : parseIstDateTimeMs(SOP_RANKING_DATE_ENV, SOP_RANKING_TIME_IST_ENV);
+
+const DEFAULT_SOP_TIMER_START_MS = process.env.NEXT_PUBLIC_SOP_RANKING_TIMER_START
+  ? Date.parse(process.env.NEXT_PUBLIC_SOP_RANKING_TIMER_START)
+  : DEFAULT_SOP_DEADLINE_MS - ONE_HOUR_MS;
 
 export interface RegistrationWindowState {
   isOpen: boolean;
@@ -115,15 +142,23 @@ export function getRegistrationWindowState(
 }
 
 /**
- * Live React hook tracking the final 1-hour countdown until the configured DATE / TIME_IST stop time.
- * Syncs with backend /api/config so server .env updates apply immediately even without a frontend rebuild.
+ * Shared React hook tracking the 1-hour countdown and backend /api/config sync.
  */
-export function useRegistrationWindow(): RegistrationWindowState {
+function useWindowCountdown(
+  initialOpen: boolean,
+  initialDeadlineMs: number,
+  initialTimerStartMs: number,
+  extractConfig: (data: any) => {
+    open?: boolean;
+    deadlineIso?: string;
+    timerStartIso?: string;
+  },
+): RegistrationWindowState {
   const [nowMs, setNowMs] = useState<number | null>(null);
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
-  const [serverOpen, setServerOpen] = useState<boolean>(Boolean(MENTEE_REGISTRATION_OPEN && !MENTOR_SOP_RANKING));
-  const [deadlineMs, setDeadlineMs] = useState<number>(DEFAULT_DEADLINE_MS);
-  const [timerStartMs, setTimerStartMs] = useState<number>(DEFAULT_TIMER_START_MS);
+  const [serverOpen, setServerOpen] = useState<boolean>(initialOpen);
+  const [deadlineMs, setDeadlineMs] = useState<number>(initialDeadlineMs);
+  const [timerStartMs, setTimerStartMs] = useState<number>(initialTimerStartMs);
 
   useEffect(() => {
     setNowMs(Date.now());
@@ -138,20 +173,21 @@ export function useRegistrationWindow(): RegistrationWindowState {
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (!active || !data) return;
-          if (typeof data.mentee_registration_open === "boolean") {
-            setServerOpen(Boolean(MENTEE_REGISTRATION_OPEN) && !data.mentor_sop_ranking && data.mentee_registration_open);
+          const cfg = extractConfig(data);
+          if (typeof cfg.open === "boolean") {
+            setServerOpen(cfg.open);
           }
-          if (data.mentee_registration_deadline) {
-            const parsedDeadline = Date.parse(data.mentee_registration_deadline);
+          if (cfg.deadlineIso) {
+            const parsedDeadline = Date.parse(cfg.deadlineIso);
             if (Number.isFinite(parsedDeadline)) {
               setDeadlineMs(parsedDeadline);
-              if (!data.mentee_registration_timer_start) {
+              if (!cfg.timerStartIso) {
                 setTimerStartMs(parsedDeadline - ONE_HOUR_MS);
               }
             }
           }
-          if (data.mentee_registration_timer_start) {
-            const parsedStart = Date.parse(data.mentee_registration_timer_start);
+          if (cfg.timerStartIso) {
+            const parsedStart = Date.parse(cfg.timerStartIso);
             if (Number.isFinite(parsedStart)) {
               setTimerStartMs(parsedStart);
             }
@@ -174,8 +210,8 @@ export function useRegistrationWindow(): RegistrationWindowState {
 
   if (nowMs === null) {
     return {
-      isOpen: Boolean(MENTEE_REGISTRATION_OPEN && !MENTOR_SOP_RANKING),
-      isClosed: !MENTEE_REGISTRATION_OPEN || MENTOR_SOP_RANKING,
+      isOpen: initialOpen,
+      isClosed: !initialOpen,
       isTimerActive: false,
       remainingMs: 0,
       formattedRemaining: "00:00",
@@ -184,4 +220,44 @@ export function useRegistrationWindow(): RegistrationWindowState {
   }
 
   return getRegistrationWindowState(nowMs + clockOffsetMs, serverOpen, deadlineMs, timerStartMs);
+}
+
+/**
+ * Live React hook tracking the final 1-hour countdown until DATE_MENTEE / TIME_IST_MENTEE.
+ */
+export function useRegistrationWindow(): RegistrationWindowState {
+  return useWindowCountdown(
+    Boolean(MENTEE_REGISTRATION_OPEN && !MENTOR_SOP_RANKING),
+    DEFAULT_DEADLINE_MS,
+    DEFAULT_TIMER_START_MS,
+    (data) => ({
+      open:
+        typeof data.mentee_registration_open === "boolean"
+          ? Boolean(MENTEE_REGISTRATION_OPEN) && !data.mentor_sop_ranking && data.mentee_registration_open
+          : undefined,
+      deadlineIso: data.mentee_registration_deadline,
+      timerStartIso: data.mentee_registration_timer_start,
+    }),
+  );
+}
+
+/**
+ * Live React hook tracking the final 1-hour countdown until DATE_SOP_RANKING / TIME_IST_SOP_RANKNIG.
+ */
+export function useSopRankingWindow(): RegistrationWindowState {
+  return useWindowCountdown(
+    Boolean(MENTOR_SOP_RANKING),
+    DEFAULT_SOP_DEADLINE_MS,
+    DEFAULT_SOP_TIMER_START_MS,
+    (data) => ({
+      open:
+        typeof data.sop_ranking_open === "boolean"
+          ? Boolean(data.mentor_sop_ranking ?? MENTOR_SOP_RANKING) && data.sop_ranking_open
+          : typeof data.mentor_sop_ranking === "boolean"
+          ? Boolean(data.mentor_sop_ranking)
+          : undefined,
+      deadlineIso: data.sop_ranking_deadline,
+      timerStartIso: data.sop_ranking_timer_start,
+    }),
+  );
 }

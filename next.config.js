@@ -5,8 +5,15 @@ const nextConfig = {
   basePath: "/WiDS",
   reactStrictMode: true,
   env: {
-    DATE: process.env.DATE || process.env.NEXT_PUBLIC_DATE || "05,12,2026",
-    TIME_IST: process.env.TIME_IST || process.env.NEXT_PUBLIC_TIME_IST || "23,59",
+    DATE_MENTEE: process.env.DATE_MENTEE || process.env.NEXT_PUBLIC_DATE_MENTEE || process.env.DATE || "05,12,2026",
+    TIME_IST_MENTEE: process.env.TIME_IST_MENTEE || process.env.NEXT_PUBLIC_TIME_IST_MENTEE || process.env.TIME_IST || "23,59",
+    DATE_SOP_RANKING: process.env.DATE_SOP_RANKING || process.env.NEXT_PUBLIC_DATE_SOP_RANKING || "07,12,2026",
+    TIME_IST_SOP_RANKNIG:
+      process.env.TIME_IST_SOP_RANKNIG ||
+      process.env.TIME_IST_SOP_RANKING ||
+      process.env.NEXT_PUBLIC_TIME_IST_SOP_RANKNIG ||
+      process.env.NEXT_PUBLIC_TIME_IST_SOP_RANKING ||
+      "11,59",
   },
   images: {
     remotePatterns: [

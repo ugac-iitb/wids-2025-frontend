@@ -7,8 +7,9 @@ import { REGISTRATION_CLOSED_MESSAGE } from "@/lib/registrationWindow";
 export const RegistrationCountdownBanner: React.FC<{
   formattedRemaining: string;
   deadlineLabel?: string;
+  message?: string;
   compact?: boolean;
-}> = ({ formattedRemaining, deadlineLabel = "11:59 PM IST", compact = false }) => {
+}> = ({ formattedRemaining, deadlineLabel = "11:59 PM IST", message, compact = false }) => {
   return (
     <div
       className={`mx-auto flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 rounded-2xl border border-amber-400/45 bg-gradient-to-r from-amber-500/15 via-pink-500/15 to-purple-500/15 px-5 ${
@@ -17,7 +18,7 @@ export const RegistrationCountdownBanner: React.FC<{
     >
       <div className="flex items-center gap-2 text-amber-200 text-xs sm:text-sm font-semibold">
         <Clock size={16} className="text-amber-300 shrink-0 animate-pulse" />
-        <span>Mentee applications close at {deadlineLabel}</span>
+        <span>{message || `Mentee applications close at ${deadlineLabel}`}</span>
       </div>
       <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/40 bg-black/40 px-4 py-1 font-mono text-base sm:text-lg font-extrabold tracking-wider text-amber-300">
         <span>{formattedRemaining}</span>
