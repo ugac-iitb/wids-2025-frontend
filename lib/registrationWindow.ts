@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { API_URL, MENTEE_REGISTRATION_OPEN, MENTOR_SOP_RANKING } from "./constants";
+import { API_URL, FINAL_ALLOC, MENTEE_REGISTRATION_OPEN, MENTOR_SOP_RANKING } from "./constants";
 
 export const DEADLINE_DATE_ENV =
   process.env.NEXT_PUBLIC_DATE_MENTEE ||
@@ -260,4 +260,33 @@ export function useSopRankingWindow(): RegistrationWindowState {
       timerStartIso: data.sop_ranking_timer_start,
     }),
   );
+}
+
+/**
+ * Live React hook tracking whether the final_alloc phase is active.
+ */
+export function useFinalAlloc(): boolean {
+  const [isFinalAlloc, setIsFinalAlloc] = useState<boolean>(Boolean(FINAL_ALLOC));
+
+  useEffect(() => {
+    let active = true;
+    const apiBase = String(API_URL || "").replace(/\/+$/, "");
+    if (!apiBase) return;
+    fetch(`${apiBase}/api/config`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        if (typeof data.final_alloc === "boolean") {
+          setIsFinalAlloc(data.final_alloc);
+        } else if (typeof data.phase === "string") {
+          setIsFinalAlloc(data.phase.toLowerCase().trim() === "final_alloc");
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return isFinalAlloc;
 }

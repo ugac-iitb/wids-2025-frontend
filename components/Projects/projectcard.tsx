@@ -7,7 +7,7 @@ import { ProjectItem } from "@/types/projectitem";
 import { useEffect, useState } from "react";
 import { Heart, HeartOff } from "lucide-react";
 import toast from "react-hot-toast";
-import { getRegistrationWindowState, REGISTRATION_CLOSED_MESSAGE } from "@/lib/registrationWindow";
+import { getRegistrationWindowState, REGISTRATION_CLOSED_MESSAGE, useFinalAlloc } from "@/lib/registrationWindow";
 import { toggleWishlistProject } from "@/lib/wishlist";
 import { getProjectImageUrl } from "@/lib/image";
 
@@ -22,6 +22,7 @@ const ProjectCard = ({ project }: { project: ProjectItem }) => {
   const [isWishlisted, setIsWishlisted] = useState<boolean>(is_wishlisted || false);
   const [loading, setLoading] = useState(false);
   const [imgSrc, setImgSrc] = useState<string>(() => getProjectImageUrl(project));
+  const isFinalAlloc = useFinalAlloc();
 
   useEffect(() => setIsWishlisted(Boolean(is_wishlisted)), [is_wishlisted]);
   useEffect(() => {
@@ -99,37 +100,39 @@ const ProjectCard = ({ project }: { project: ProjectItem }) => {
           <div className="border-t border-pink-500/15 mx-auto w-2/3 mt-3"></div>
 
           {/* WISHLIST BUTTON */}
-          <div className="mt-4">
-            <button
-              onClick={handleWishlistToggle}
-              disabled={loading}
-              className={`group relative inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-full 
-                          transition-all duration-300 border focus:outline-none
-                          ${
-                            isWishlisted
-                              ? "border-pink-500/50 bg-pink-500/15 text-pink-200 hover:bg-pink-500/25 shadow-[0_0_15px_rgba(236,72,153,0.3)]"
-                              : "border-purple-500/40 bg-purple-500/10 text-purple-200 hover:bg-purple-500/20"
-                          }`}
-            >
-              {isWishlisted ? (
-                <>
-                  <HeartOff
-                    size={16}
-                    className="text-pink-300 transition-transform group-hover:scale-110"
-                  />
-                  {loading ? "Updating..." : "Remove from Wishlist"}
-                </>
-              ) : (
-                <>
-                  <Heart
-                    size={16}
-                    className="text-purple-300 transition-transform group-hover:scale-110"
-                  />
-                  {loading ? "Updating..." : "Add to Wishlist"}
-                </>
-              )}
-            </button>
-          </div>
+          {!isFinalAlloc && (
+            <div className="mt-4">
+              <button
+                onClick={handleWishlistToggle}
+                disabled={loading}
+                className={`group relative inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-full 
+                            transition-all duration-300 border focus:outline-none
+                            ${
+                              isWishlisted
+                                ? "border-pink-500/50 bg-pink-500/15 text-pink-200 hover:bg-pink-500/25 shadow-[0_0_15px_rgba(236,72,153,0.3)]"
+                                : "border-purple-500/40 bg-purple-500/10 text-purple-200 hover:bg-purple-500/20"
+                            }`}
+              >
+                {isWishlisted ? (
+                  <>
+                    <HeartOff
+                      size={16}
+                      className="text-pink-300 transition-transform group-hover:scale-110"
+                    />
+                    {loading ? "Updating..." : "Remove from Wishlist"}
+                  </>
+                ) : (
+                  <>
+                    <Heart
+                      size={16}
+                      className="text-purple-300 transition-transform group-hover:scale-110"
+                    />
+                    {loading ? "Updating..." : "Add to Wishlist"}
+                  </>
+                )}
+              </button>
+            </div>
+          )}
         </div>
     </motion.div>
   );

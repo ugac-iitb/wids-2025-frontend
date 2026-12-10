@@ -5,17 +5,21 @@ import Image from "next/image";
 import { motion } from "framer-motion";
 import { ProjectItem } from "@/types/projectitem";
 import { getProjectImageUrl } from "@/lib/image";
+import { useFinalAlloc } from "@/lib/registrationWindow";
 
 type ProjectDetailsCardProps = {
   project: ProjectItem;
-  onWishlistToggle: () => void;
+  onWishlistToggle?: () => void;
+  actionSlot?: React.ReactNode;
 };
 
 const ProjectDetailsCard = ({
   project,
   onWishlistToggle,
+  actionSlot,
 }: ProjectDetailsCardProps) => {
   const isWishlisted = !!project.is_wishlisted;
+  const isFinalAlloc = useFinalAlloc();
   const [imgSrc, setImgSrc] = useState<string>(() => getProjectImageUrl(project));
 
   useEffect(() => {
@@ -139,20 +143,24 @@ const ProjectDetailsCard = ({
         {/* RIGHT COLUMN: Wishlist CTA, Mentor Details, Key Specs */}
         {/* ==================================================== */}
         <div className="lg:col-span-5 space-y-6">
-          {/* 1. Primary Action: Wishlist Card (Hero CTA) */}
-          <div className="rounded-3xl border border-pink-500/30 bg-gradient-to-br from-[#200e38]/90 via-[#16082c]/90 to-[#0d031c]/95 p-6 shadow-2xl">
-            <button
-              type="button"
-              onClick={onWishlistToggle}
-              className={`w-full inline-flex items-center justify-center px-6 py-3.5 text-sm sm:text-base font-bold rounded-full transition-all duration-300 shadow-lg ${
-                isWishlisted
-                  ? "bg-red-950/50 hover:bg-red-900/60 text-red-200 border border-red-500/40 shadow-[0_0_25px_rgba(239,68,68,0.25)] hover:scale-[1.01]"
-                  : "bg-gradient-to-r from-pink-500 via-fuchsia-600 to-purple-600 text-white shadow-[0_0_30px_rgba(236,72,153,0.4)] hover:brightness-110 hover:scale-[1.01]"
-              }`}
-            >
-              {isWishlisted ? "Remove from Wishlist" : "Add to Wishlist"}
-            </button>
-          </div>
+          {/* 1. Primary Action Card (Wishlist toggle or custom action slot e.g. WhatsApp invite) */}
+          {actionSlot ? (
+            actionSlot
+          ) : !isFinalAlloc ? (
+            <div className="rounded-3xl border border-pink-500/30 bg-gradient-to-br from-[#200e38]/90 via-[#16082c]/90 to-[#0d031c]/95 p-6 shadow-2xl">
+              <button
+                type="button"
+                onClick={onWishlistToggle}
+                className={`w-full inline-flex items-center justify-center px-6 py-3.5 text-sm sm:text-base font-bold rounded-full transition-all duration-300 shadow-lg ${
+                  isWishlisted
+                    ? "bg-red-950/50 hover:bg-red-900/60 text-red-200 border border-red-500/40 shadow-[0_0_25px_rgba(239,68,68,0.25)] hover:scale-[1.01]"
+                    : "bg-gradient-to-r from-pink-500 via-fuchsia-600 to-purple-600 text-white shadow-[0_0_30px_rgba(236,72,153,0.4)] hover:brightness-110 hover:scale-[1.01]"
+                }`}
+              >
+                {isWishlisted ? "Remove from Wishlist" : "Add to Wishlist"}
+              </button>
+            </div>
+          ) : null}
 
           {/* 2. Project Mentor Details Card */}
           <div className="rounded-3xl border border-pink-500/20 bg-gradient-to-br from-[#160a2c]/80 via-[#100422]/80 to-[#0a0216]/90 p-6 shadow-xl space-y-3">

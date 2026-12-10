@@ -9,6 +9,7 @@ import { toggleWishlistProject } from "@/lib/wishlist";
 import { buildApiHeaders, submitPreferences } from "@/lib/preferences";
 import {
   REGISTRATION_CLOSED_MESSAGE,
+  useFinalAlloc,
   useRegistrationWindow,
 } from "@/lib/registrationWindow";
 import {
@@ -80,6 +81,7 @@ const Wishlist = () => {
   const [swappingProjectId, setSwappingProjectId] = useState<number | null>(null);
 
   const regWindow = useRegistrationWindow();
+  const isFinalAlloc = useFinalAlloc();
 
   // Debounced timers for backend saves
   const sopSaveTimeouts = useRef<Record<number, NodeJS.Timeout>>({});
@@ -684,6 +686,11 @@ const Wishlist = () => {
       setSubmitting(false);
     }
   };
+
+  // Disable Wishlist completely when final allocations phase is active
+  if (isFinalAlloc) {
+    return <RegistrationClosedNotice />;
+  }
 
   // Render: Loading
   if (loading) {

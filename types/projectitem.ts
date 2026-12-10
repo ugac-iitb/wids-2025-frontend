@@ -22,6 +22,7 @@ export interface ProjectItem {
   project_image: string;
   project_image_drive_link?: string;
   resources_link: string;
+  whatsapp_link?: string | null;
   previously_completed: boolean;
   project_experience: string;
   comments: string;

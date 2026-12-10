@@ -26,6 +26,12 @@ const menuData: Menu[] = [
     path: "/wishlist",
   },
   {
+    id: 5,
+    title: "Allocation",
+    newTab: false,
+    path: "/allocation",
+  },
+  {
     id: 6,
     title: "Resources",
     newTab: false,

@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { API_URL, clientID, redirectURI, MENTOR_REGISTRATION_OPEN, MENTOR_SOP_RANKING, PHASE } from "@/lib/constants";
+import { useFinalAlloc } from "@/lib/registrationWindow";
 import { authEvents } from "@/app/utils/authEvent";
 import SopRanking from "./SopRanking";
 
@@ -64,6 +65,7 @@ interface FormStep {
 
 const MentorPortal = () => {
   const router = useRouter();
+  const isFinalAlloc = useFinalAlloc();
   const [loading, setLoading] = useState(true);
   const [isRegistrationOpen, setIsRegistrationOpen] = useState<boolean>(MENTOR_REGISTRATION_OPEN);
   const [isSopRanking, setIsSopRanking] = useState<boolean>(MENTOR_SOP_RANKING);
@@ -1117,6 +1119,49 @@ const MentorPortal = () => {
       setIsSubmitting(false);
     }
   };
+
+  // Disable Mentor Portal completely when final_alloc is active
+  if (isFinalAlloc) {
+    return (
+      <div className="min-h-[75vh] flex items-center justify-center px-4 py-20 relative overflow-hidden">
+        <div className="absolute top-10 left-10 w-96 h-96 bg-pink-600/20 rounded-full blur-[140px] pointer-events-none" />
+        <div className="absolute bottom-10 right-10 w-96 h-96 bg-purple-600/20 rounded-full blur-[140px] pointer-events-none" />
+
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.5 }}
+          className="max-w-lg w-full p-8 sm:p-10 rounded-3xl border border-pink-500/25 bg-gradient-to-br from-[#1b1026]/90 to-[#0d0517]/95 backdrop-blur-xl shadow-2xl text-center space-y-6 relative z-10"
+        >
+          <div className="space-y-3">
+            <span className="px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-pink-500/20 text-pink-300 border border-pink-400/30">
+              Mentor Portal Closed
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-wide">
+              Final Allocations Released
+            </h2>
+            <p className="text-sm sm:text-base text-gray-300 leading-relaxed">
+              The Mentor Portal is now closed as final project allocations for WiDS 6.0 have been published.
+            </p>
+          </div>
+          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <button
+              onClick={() => router.push("/allocation")}
+              className="w-full sm:w-auto py-3 px-6 rounded-full font-semibold text-white bg-gradient-to-r from-[#e16993] via-[#c2185b] to-[#7b1fa2] hover:from-[#f06292] hover:to-[#8e24aa] shadow-[0_0_20px_rgba(225,105,147,0.4)] border border-[#ffa6c9]/40 transition hover:scale-105 active:scale-95 text-sm cursor-pointer"
+            >
+              View Allocation
+            </button>
+            <button
+              onClick={() => router.push("/")}
+              className="w-full sm:w-auto py-3 px-6 rounded-full font-semibold text-gray-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/15 transition text-sm cursor-pointer"
+            >
+              Return to Home
+            </button>
+          </div>
+        </motion.div>
+      </div>
+    );
+  }
 
   // Loading Screen
   if (loading) {

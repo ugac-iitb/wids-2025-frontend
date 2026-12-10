@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import menuData from "./menuData";
 import { checkIsMentor } from "@/lib/api";
 import { authEvents } from "@/app/utils/authEvent";
-import { API_URL, MENTOR_REGISTRATION_OPEN, MENTEE_REGISTRATION_OPEN, PHASE } from "@/lib/constants";
+import { API_URL, FINAL_ALLOC, MENTOR_REGISTRATION_OPEN, MENTEE_REGISTRATION_OPEN, PHASE } from "@/lib/constants";
 import { clientID, redirectURI } from "@/lib/constants";
 import { isApprovedMentor } from "@/lib/mentors";
 
@@ -86,6 +86,8 @@ const Header = () => {
   const [menuItems, setMenuItems] = useState(menuData);
 
   const [isMentor, setIsMentor] = useState(false);
+  const [isFinalAlloc, setIsFinalAlloc] = useState(Boolean(FINAL_ALLOC));
+  const [isMenteeRegOpen, setIsMenteeRegOpen] = useState(Boolean(MENTEE_REGISTRATION_OPEN));
   const { user, logout } = useAuth();
 
   const pathUrl = usePathname();
@@ -116,7 +118,25 @@ const Header = () => {
   }, []);
 
   const isUserApprovedMentor = isApprovedMentor(user);
-  const showMentorPortal = isUserApprovedMentor;
+  const showMentorPortal = isUserApprovedMentor && !isFinalAlloc;
+
+  useEffect(() => {
+    fetch(`${API_URL}/api/config`, {
+      headers: { "ngrok-skip-browser-warning": "true" },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (typeof data?.final_alloc === "boolean") {
+          setIsFinalAlloc(data.final_alloc);
+        } else if (typeof data?.phase === "string") {
+          setIsFinalAlloc(data.phase.toLowerCase().trim() === "final_alloc");
+        }
+        if (typeof data?.mentee_registration_open === "boolean") {
+          setIsMenteeRegOpen(data.mentee_registration_open);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const updateMentorMenu = () => {
@@ -144,16 +164,21 @@ const Header = () => {
         filtered = filtered.filter((item) => item.path !== "/mentor");
       }
 
-      // If mentee registration is not open, hide "Wishlist"
-      if (!MENTEE_REGISTRATION_OPEN) {
+      // If mentee registration is not open or final_alloc is active, hide "Wishlist"
+      if (!isMenteeRegOpen || isFinalAlloc) {
         filtered = filtered.filter((item) => item.path !== "/wishlist");
+      }
+
+      // Show "Allocation" only when final_alloc feature flag is active
+      if (!isFinalAlloc) {
+        filtered = filtered.filter((item) => item.path !== "/allocation");
       }
 
       setMenuItems(filtered);
     };
 
     updateMentorMenu();
-  }, [user, showMentorPortal]);  // Runs again on user change / logout
+  }, [user, showMentorPortal, isFinalAlloc, isMenteeRegOpen]);  // Runs again on user change / logout / feature flag sync
 
 
 

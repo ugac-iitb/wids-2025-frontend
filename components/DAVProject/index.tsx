@@ -8,7 +8,7 @@ import toast from "react-hot-toast";
 import { ArrowRight, HeartOff } from "lucide-react";
 import DavBanner from "./DavBanner";
 import { API_URL, clientID, redirectURI } from "@/lib/constants";
-import { getRegistrationWindowState, REGISTRATION_CLOSED_MESSAGE } from "@/lib/registrationWindow";
+import { getRegistrationWindowState, REGISTRATION_CLOSED_MESSAGE, useFinalAlloc } from "@/lib/registrationWindow";
 import { apiErrorMessage } from "@/lib/apiError";
 import { toggleWishlistProject } from "@/lib/wishlist";
 
@@ -104,6 +104,7 @@ const DAVProjectPage = () => {
     </button>
   );
 
+  const isFinalAlloc = useFinalAlloc();
   const [wishlistedState, setWishlistedState] = useState<Record<number, boolean>>({
     [BEGINNER_PROJECT_ID]: false,
     [ADVANCED_PROJECT_ID]: false,
@@ -466,37 +467,39 @@ const DAVProjectPage = () => {
               </div>
 
               {/* Track Footer */}
-              <div className="mt-auto pt-4 border-t border-[rgba(190,160,255,0.18)] flex flex-wrap items-center justify-end gap-3">
-                <button
-                  type="button"
-                  disabled={togglingId === BEGINNER_PROJECT_ID}
-                  onClick={() =>
-                    handleToggleWishlist(
-                      BEGINNER_PROJECT_ID,
-                      "Beginner Track (ML Odyssey)"
-                    )
-                  }
-                  className={`inline-flex items-center justify-center gap-2 rounded-lg px-6 py-3 text-[15px] font-bold transition-all duration-150 disabled:opacity-60 disabled:cursor-not-allowed ${
-                    isBeginnerWishlisted
-                      ? "bg-red-950/60 hover:bg-red-900/70 text-red-200 border border-red-400/50"
-                      : "bg-[#e05aa5] hover:bg-[#f07bbd] text-white hover:-translate-y-0.5 shadow-lg shadow-[#e05aa5]/25"
-                  }`}
-                >
-                  {togglingId === BEGINNER_PROJECT_ID ? (
-                    <span>Updating...</span>
-                  ) : isBeginnerWishlisted ? (
-                    <>
-                      <HeartOff size={16} />
-                      <span>Remove from Wishlist</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Add to Wishlist</span>
-                      <ArrowRight size={16} />
-                    </>
-                  )}
-                </button>
-              </div>
+              {!isFinalAlloc && (
+                <div className="mt-auto pt-4 border-t border-[rgba(190,160,255,0.18)] flex flex-wrap items-center justify-end gap-3">
+                  <button
+                    type="button"
+                    disabled={togglingId === BEGINNER_PROJECT_ID}
+                    onClick={() =>
+                      handleToggleWishlist(
+                        BEGINNER_PROJECT_ID,
+                        "Beginner Track (ML Odyssey)"
+                      )
+                    }
+                    className={`inline-flex items-center justify-center gap-2 rounded-lg px-6 py-3 text-[15px] font-bold transition-all duration-150 disabled:opacity-60 disabled:cursor-not-allowed ${
+                      isBeginnerWishlisted
+                        ? "bg-red-950/60 hover:bg-red-900/70 text-red-200 border border-red-400/50"
+                        : "bg-[#e05aa5] hover:bg-[#f07bbd] text-white hover:-translate-y-0.5 shadow-lg shadow-[#e05aa5]/25"
+                    }`}
+                  >
+                    {togglingId === BEGINNER_PROJECT_ID ? (
+                      <span>Updating...</span>
+                    ) : isBeginnerWishlisted ? (
+                      <>
+                        <HeartOff size={16} />
+                        <span>Remove from Wishlist</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Add to Wishlist</span>
+                        <ArrowRight size={16} />
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
             </div>
           </motion.article>
 
@@ -668,37 +671,39 @@ const DAVProjectPage = () => {
               </div>
 
               {/* Track Footer */}
-              <div className="mt-auto pt-4 border-t border-[rgba(190,160,255,0.18)] flex flex-wrap items-center justify-end gap-3">
-                <button
-                  type="button"
-                  disabled={togglingId === ADVANCED_PROJECT_ID}
-                  onClick={() =>
-                    handleToggleWishlist(
-                      ADVANCED_PROJECT_ID,
-                      "Advanced Track (Build Your Own DSA Tutor)"
-                    )
-                  }
-                  className={`inline-flex items-center justify-center gap-2 rounded-lg px-6 py-3 text-[15px] font-bold transition-all duration-150 disabled:opacity-60 disabled:cursor-not-allowed ${
-                    isAdvancedWishlisted
-                      ? "bg-red-950/60 hover:bg-red-900/70 text-red-200 border border-red-400/50"
-                      : "bg-[#e05aa5] hover:bg-[#f07bbd] text-white hover:-translate-y-0.5 shadow-lg shadow-[#e05aa5]/25"
-                  }`}
-                >
-                  {togglingId === ADVANCED_PROJECT_ID ? (
-                    <span>Updating...</span>
-                  ) : isAdvancedWishlisted ? (
-                    <>
-                      <HeartOff size={16} />
-                      <span>Remove from Wishlist</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Add to Wishlist</span>
-                      <ArrowRight size={16} />
-                    </>
-                  )}
-                </button>
-              </div>
+              {!isFinalAlloc && (
+                <div className="mt-auto pt-4 border-t border-[rgba(190,160,255,0.18)] flex flex-wrap items-center justify-end gap-3">
+                  <button
+                    type="button"
+                    disabled={togglingId === ADVANCED_PROJECT_ID}
+                    onClick={() =>
+                      handleToggleWishlist(
+                        ADVANCED_PROJECT_ID,
+                        "Advanced Track (Build Your Own DSA Tutor)"
+                      )
+                    }
+                    className={`inline-flex items-center justify-center gap-2 rounded-lg px-6 py-3 text-[15px] font-bold transition-all duration-150 disabled:opacity-60 disabled:cursor-not-allowed ${
+                      isAdvancedWishlisted
+                        ? "bg-red-950/60 hover:bg-red-900/70 text-red-200 border border-red-400/50"
+                        : "bg-[#e05aa5] hover:bg-[#f07bbd] text-white hover:-translate-y-0.5 shadow-lg shadow-[#e05aa5]/25"
+                    }`}
+                  >
+                    {togglingId === ADVANCED_PROJECT_ID ? (
+                      <span>Updating...</span>
+                    ) : isAdvancedWishlisted ? (
+                      <>
+                        <HeartOff size={16} />
+                        <span>Remove from Wishlist</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Add to Wishlist</span>
+                        <ArrowRight size={16} />
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
             </div>
           </motion.article>
         </div>
