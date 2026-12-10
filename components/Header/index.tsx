@@ -118,7 +118,7 @@ const Header = () => {
   }, []);
 
   const isUserApprovedMentor = isApprovedMentor(user);
-  const showMentorPortal = isUserApprovedMentor && !isFinalAlloc;
+  const showMentorPortal = isUserApprovedMentor;
 
   useEffect(() => {
     fetch(`${API_URL}/api/config`, {
